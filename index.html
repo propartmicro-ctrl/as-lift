@@ -204,6 +204,7 @@ textarea,input[type=text],input[type=email],input[type=password],input[type=url]
   <p class="mut" style="margin:14px 0 6px">Sauvegarde : ta progression vit dans ce navigateur. Copie-la pour la transférer (par exemple vers l'appli installée).</p>
   <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="ghost" id="exp">Copier la sauvegarde</button><button class="ghost" id="imp">Restaurer</button><button class="ghost" id="rst">Remise à zéro</button></div>
   <textarea id="bk" rows="4" style="display:none;margin-top:10px" placeholder="Colle ta sauvegarde ici puis appuie sur Restaurer"></textarea>
+  <p class="mut" style="font-size:13px;margin:12px 0 0">Version 2026.12.20 b · programme FrenchMan</p>
  </div>
 </section>
 </main>
@@ -741,7 +742,8 @@ function rProg(){
   ${warn?`<p style="margin:0 0 8px;font-weight:600;color:#d9480f">${warn}</p>`:''}
   <p class="mut" style="font-size:14px;margin:0">${ns?'Séance proposée : <b>'+ns[0]+' · '+ns[1]+'</b>. Touche l\'autre pour changer.':slots.length?'Semaine bouclée ! Repos, ou une séance libre pour le plaisir.':'Pas de muscu cette semaine.'}</p>
   ${tri?`<h3 style="margin-top:14px">Tes sorties longues</h3><div class="seg" style="margin-bottom:4px">${['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'].map((d,i)=>`<button data-long="${i}" class="${(P.long||[]).includes(i)?'on':''}" aria-pressed="${(P.long||[]).includes(i)}">${d}</button>`).join('')}</div><p class="mut" style="font-size:13px;margin:0">L'appli évite les jambes la veille de ces jours-là.</p>`:''}
-  <button class="ghost" id="pStop" style="margin-top:12px">Arrêter le programme</button></div>`;
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">${tri?'':'<button class="btn2" id="pToTri">Passer au programme FrenchMan</button>'}<button class="ghost" id="pStop">Arrêter le programme</button></div></div>`;
+ if($('pToTri')){let t=0;$('pToTri').onclick=()=>{if(!t){t=1;$('pToTri').textContent='Confirmer : remplacer le cycle en cours';return}startTri()}}
  box.querySelectorAll('[data-slot]').forEach(b=>b.onclick=()=>{QF.pick=b.dataset.slot;makeQuest();rQuest()});
  box.querySelectorAll('[data-long]').forEach(b=>b.onclick=()=>{const i=+b.dataset.long,L=P.long=P.long||[];if(L.includes(i))L.splice(L.indexOf(i),1);else L.push(i);QF.pick=null;save();makeQuest();rQuest()});
  let c=0;$('pStop').onclick=()=>{if(!c){c=1;$('pStop').textContent='Confirmer l\'arrêt du programme';return}S.prog=null;QF.pick=null;save();makeQuest();rQuest()};
@@ -1099,7 +1101,11 @@ function start(data){
  wheel();makeQuest();renderAll();initSync();
 }
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
-try{if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+try{if('serviceWorker' in navigator&&location.protocol==='https:'){
+ const had=!!navigator.serviceWorker.controller;let reloaded=false;
+ navigator.serviceWorker.register('sw.js').then(r=>{r.update().catch(()=>{});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')r.update().catch(()=>{})})}).catch(()=>{});
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!reloaded&&!SES){reloaded=true;location.reload()}});
+}}catch(e){}
 }
 </script>
 </body>
