@@ -204,7 +204,7 @@ textarea,input[type=text],input[type=email],input[type=password],input[type=url]
   <p class="mut" style="margin:14px 0 6px">Sauvegarde : ta progression vit dans ce navigateur. Copie-la pour la transférer (par exemple vers l'appli installée).</p>
   <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="ghost" id="exp">Copier la sauvegarde</button><button class="ghost" id="imp">Restaurer</button><button class="ghost" id="rst">Remise à zéro</button></div>
   <textarea id="bk" rows="4" style="display:none;margin-top:10px" placeholder="Colle ta sauvegarde ici puis appuie sur Restaurer"></textarea>
-  <p class="mut" style="font-size:13px;margin:12px 0 0">Version 2026.12.20 b · programme FrenchMan</p>
+  <p class="mut" style="font-size:13px;margin:12px 0 0">Version 2026.12.20 c · niveau AS commun</p>
  </div>
 </section>
 </main>
@@ -455,9 +455,11 @@ const RM=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').mat
 
 let S,SES=null,PH=null,restT=null,chT=null,AC=null,WL=null;
 let QF={mod:NOMOD,plan:[]};
-const def=()=>({v:3,mt:0,name:'Antoine',xp:0,zx:Object.fromEntries(ZK.map(k=>[k,0])),hist:[],rec:{},last:{},relics:{},chests:0,beaten:0,nrec:0,cycles:0,boss:null,defi:{},prog:null,gear:{W:1,H:1,K:1,R:1},hw:5,kw:4,qf:{dur:30,focus:'full',warm:1,cool:1,mode:'libre'},rem:{days:[0,2,4],time:'18:30'}});
+const def=()=>({v:3,mt:0,name:'Antoine',xp:0,zx:Object.fromEntries(ZK.map(k=>[k,0])),hist:[],rec:{},last:{},relics:{},chests:0,beaten:0,nrec:0,cycles:0,boss:null,defi:{},prog:null,daily:{},ext:[],bossPaid:{},gear:{W:1,H:1,K:1,R:1},hw:5,kw:4,qf:{dur:30,focus:'full',warm:1,cool:1,mode:'libre'},rem:{days:[0,2,4],time:'18:30'}});
 const save=quiet=>{if(!quiet)S.mt=Date.now();try{localStorage.setItem('quete-fonte',JSON.stringify(S))}catch(e){}if(!quiet)queuePush()};
-const lv=()=>{let l=1,r=S.xp;while(r>=need(l)){r-=need(l);l++}return{l,r,n:need(l)}};
+const AS_APP={lift:'muscu',run:'course',ride:'vélo',swim:'natation',other:'autre'};
+const extXp=()=>(S.ext||[]).filter(e=>e.app!=='lift').reduce((a,e)=>a+(+e.xp||0),0);
+const lv=()=>{const x=S.xp+extXp();let l=1;while(75*l*(l+1)<=x)l++;const lo=75*(l-1)*l,hi=75*l*(l+1);return{l,r:x-lo,n:hi-lo}};
 const title=l=>TITLES.filter(t=>l>=t[0]).pop()[1];
 
 /* ---------- gear ---------- */
@@ -482,12 +484,15 @@ function anim(el,name,hand){if(!el)return;AN={el,name,hand,t0:performance.now()}
 function frame(t){if(AN&&AN.el.isConnected&&!RM){const ph=((t-AN.t0)/2600)%1,k=.5-.5*Math.cos(ph*2*Math.PI);AN.el.innerHTML=svgA(ANIM.draw(AN.name,k,AN.hand))}requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
 
+/* weekly boss shared by every AS app: damage = all XP of the week (muscu here + course, vélo, natation from the other apps) */
 function ensureBoss(){
- const ws=wkStart(new Date()),k=dkey(ws);
- if(S.boss&&S.boss.week===k)return;
- const idx=Math.round(ws.getTime()/6048e5)%BOSSES.length;
- const max=Math.min(2400,Math.round(1200*(1+.1*S.beaten)));
- S.boss={week:k,idx,max,hp:max,beaten:false};
+ const ws=wkStart(new Date()),k=dkey(ws),wk=d=>{const[y,m,dd]=String(d).slice(0,10).split('-').map(Number);return dkey(wkStart(new Date(y,m-1,dd)))},by={};
+ for(const d in S.daily||{})by[wk(d)]=(by[wk(d)]||0)+S.daily[d];
+ for(const e of S.ext||[])if(e.app!=='lift')by[wk(e.day)]=(by[wk(e.day)]||0)+(+e.xp||0);
+ let b=0;Object.keys(by).filter(x=>x<k).sort().forEach(x=>{if(by[x]>=Math.min(2400,Math.round(1200*(1+.1*b))))b++});
+ const max=Math.min(2400,Math.round(1200*(1+.1*b))),hp=Math.max(0,max-Math.round(by[k]||0));
+ S.boss={week:k,idx:Math.round(ws.getTime()/6048e5)%BOSSES.length,max,hp,beaten:hp===0};S.beaten=b+(hp===0?1:0);S.bossPaid=S.bossPaid||{};
+ if(hp===0&&!S.bossPaid[k]){S.bossPaid[k]=1;S.chests++;toast(BOSSES[S.boss.idx][0]+' est vaincu !');if(SES)SES.boss=true}
 }
 function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;$('toasts').appendChild(d);setTimeout(()=>d.remove(),2600)}
 function floatXP(g){const d=document.createElement('div');d.className='float';d.textContent='+'+g+' XP';document.body.appendChild(d);setTimeout(()=>d.remove(),1150)}
@@ -496,11 +501,10 @@ function beep(f=880,v=1){try{if(!AC)return;const o=AC.createOscillator(),g=AC.cr
 async function wake(on){try{if(on&&navigator.wakeLock&&!WL)WL=await navigator.wakeLock.request('screen');if(!on&&WL){WL.release();WL=null}}catch(e){}}
 
 function addXP(g,z){
- const b=lv().l;S.xp+=g;
+ const b=lv().l;S.xp+=g;const td=dkey(new Date());S.daily=S.daily||{};S.daily[td]=(S.daily[td]||0)+g;
  for(const k in z){const zb=zl(S.zx[k]);S.zx[k]+=g*z[k];const za=zl(S.zx[k]);if(za>zb){toast(Z[k]+' passe niveau '+za);SES&&SES.ups.push(Z[k]+' niv. '+za)}}
  const a=lv().l;if(a>b){toast('NIVEAU '+a+' : '+title(a));SES&&SES.ups.push('Héros niveau '+a)}
- ensureBoss();
- if(!S.boss.beaten){S.boss.hp=Math.max(0,S.boss.hp-g);if(SES)SES.dmg+=g;if(S.boss.hp===0){S.boss.beaten=true;S.beaten++;S.chests++;toast(BOSSES[S.boss.idx][0]+' est vaincu !');if(SES)SES.boss=true}}
+ const was=S.boss&&S.boss.beaten;ensureBoss();if(SES&&!was)SES.dmg+=g;
  save();
 }
 
@@ -553,7 +557,7 @@ function badgeSVG(on){return `<svg viewBox="0 0 48 48" aria-hidden="true"><path 
 
 /* ---------- hero view ---------- */
 function rHeader(){
- const v=lv();$('hLvl').textContent=v.l;$('hName').textContent=S.name;$('hTitle').textContent=title(v.l)+' · '+S.xp+' XP au total';
+ const v=lv();$('hLvl').textContent=v.l;$('hName').textContent=S.name;const by={};(S.ext||[]).forEach(e=>{if(e.app==='lift')return;const k=AS_APP[e.app]||e.app;by[k]=(by[k]||0)+(+e.xp||0)});const ks=Object.keys(by);$('hTitle').textContent=title(v.l)+(ks.length?' · niveau AS : muscu '+S.xp+ks.map(k=>' + '+k+' '+by[k]).join('')+' XP':' · '+S.xp+' XP au total');
  $('hXp').style.width=(v.r/v.n*100)+'%';$('hXpT').textContent=v.r+' / '+v.n+' XP vers le niveau '+(v.l+1);
 }
 function rHero(){
@@ -933,7 +937,7 @@ function rLog(){
 
 function renderAll(){rHero();rQuest();rLog()}
 function go(t){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+t));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.go===t));scrollTo(0,0)}
-function load(d){const base=def();S=Object.assign(base,d||{});S.gear=Object.assign({},d&&d.gear?{}:base.gear,d&&d.gear||{});S.qf=Object.assign(def().qf,d&&d.qf||{});S.rem=Object.assign(def().rem,d&&d.rem||{});S.v=3}
+function load(d){const base=def();S=Object.assign(base,d||{});if(d&&!d.daily){S.daily={};for(const h of S.hist||[])S.daily[h.d]=(S.daily[h.d]||0)+(+h.xp||0)}S.gear=Object.assign({},d&&d.gear?{}:base.gear,d&&d.gear||{});S.qf=Object.assign(def().qf,d&&d.qf||{});S.rem=Object.assign(def().rem,d&&d.rem||{});S.v=3}
 
 /* ---------- courbes ---------- */
 let chKey=null;
@@ -1016,7 +1020,7 @@ function mergeStates(R,L){
  for(const h of L.hist||[]){if(seen.has(h.t))continue;extra=1;M.hist.push(h);M.xp+=h.xp;
   const sx=h.sets.map(s=>{const e=EXM[s.id];return e?xpBase(e,s.r,s.kg):0}),tot=sx.reduce((a,b)=>a+b,0)||1;
   h.sets.forEach((s,i)=>{const e=EXM[s.id];if(e)for(const k in e.z)M.zx[k]=(M.zx[k]||0)+h.xp*sx[i]/tot*e.z[k]})}
- M.hist.sort((a,b)=>a.t-b.t);
+ M.hist.sort((a,b)=>a.t-b.t);M.daily=M.daily||{};for(const d in L.daily||{})if((L.daily[d]||0)>(M.daily[d]||0)){M.daily[d]=L.daily[d];extra=1}
  for(const k in L.rec||{})if(!M.rec[k]||L.rec[k].v>M.rec[k].v){M.rec[k]=L.rec[k];extra=1}
  for(const k in L.relics||{})if((L.relics[k]||0)>(M.relics[k]||0)){M.relics[k]=L.relics[k];extra=1}
  if(L.prog&&M.prog&&L.prog.start===M.prog.start)for(const k in L.prog.done)if(!M.prog.done[k]){M.prog.done[k]=L.prog.done[k];extra=1}
@@ -1035,16 +1039,27 @@ async function pull(){
    if(extra)await push(true);else{SYNC={state:'ok',at:Date.now()};rAcct()}
   }else if(!R||!R.v||(R.mt||0)<(S.mt||0))await push(true);
   else{SYNC={state:'ok',at:Date.now()};rAcct()}
+  asEvents();
  }catch(err){SYNC={state:navigator.onLine===false?'offline':'error',msg:netMsg(err)};rAcct()}
 }
 function push(now){
  if(!SB||!USER)return Promise.resolve();clearTimeout(pushT);pushT=null;
  const run=async()=>{pushT=null;try{SYNC={state:'pending'};rAcct();
-  const{error}=await SB.from(TABLE).upsert({user_id:USER.id,data:S,updated_at:new Date().toISOString()});if(error)throw error;SYNC={state:'ok',at:Date.now()}}
+  const{error}=await SB.from(TABLE).upsert({user_id:USER.id,data:S,updated_at:new Date().toISOString()});if(error)throw error;SYNC={state:'ok',at:Date.now()};asEvents()}
   catch(err){SYNC={state:navigator.onLine===false?'offline':'error',msg:netMsg(err)}}rAcct()};
  if(now)return run();pushT=setTimeout(run,1500);return Promise.resolve();
 }
 function queuePush(){if(SB&&USER)push(false)}
+/* AS Coaching: send muscu XP per day, read the XP of the other apps (AS Run, vélo, natation) */
+let asBusy=false;
+async function asEvents(){
+ if(!SB||!USER||asBusy)return;asBusy=true;
+ try{const now=new Date().toISOString(),rows=Object.keys(S.daily||{}).filter(d=>S.daily[d]>0).map(d=>({user_id:USER.id,app:'lift',id:d,day:d,xp:Math.round(S.daily[d]),label:'Musculation',updated_at:now}));
+  if(rows.length){const{error}=await SB.from('as_events').upsert(rows);if(error)throw error}
+  const{data,error}=await SB.from('as_events').select('app,id,day,xp,label').eq('user_id',USER.id).neq('app','lift');if(error)throw error;
+  const ej=JSON.stringify(data||[]);if(ej!==JSON.stringify(S.ext||[])){S.ext=data||[];ensureBoss();save(true);if(!SES)renderAll();else rHeader()}}
+ catch(e){}finally{asBusy=false}
+}
 function rAcct(){
  const box=$('acct');if(!box||!S)return;const c=sbConf();
  const st=SYNC.state==='ok'?'Sauvegardé en ligne à '+new Date(SYNC.at).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}):SYNC.state==='pending'?'Synchronisation…':SYNC.state==='offline'?'Hors ligne : la sauvegarde partira au retour du réseau.':SYNC.state==='error'?esc(SYNC.msg||'Erreur de synchronisation'):'';
