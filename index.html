@@ -205,7 +205,7 @@ textarea,input[type=text],input[type=email],input[type=password],input[type=url]
   <p class="mut" style="margin:14px 0 6px">Sauvegarde : ta progression vit dans ce navigateur. Copie-la pour la transférer (par exemple vers l'appli installée).</p>
   <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="ghost" id="exp">Copier la sauvegarde</button><button class="ghost" id="imp">Restaurer</button><button class="ghost" id="rst">Remise à zéro</button></div>
   <textarea id="bk" rows="4" style="display:none;margin-top:10px" placeholder="Colle ta sauvegarde ici puis appuie sur Restaurer"></textarea>
-  <p class="mut" style="font-size:13px;margin:12px 0 0">Version 2026.12.20 d · identité AS Coaching</p>
+  <p class="mut" style="font-size:13px;margin:12px 0 0">Version 2026.12.20 e · identité AS Coaching</p>
  </div>
 </section>
 </main>
@@ -1055,7 +1055,10 @@ function queuePush(){if(SB&&USER)push(false)}
 let asBusy=false;
 async function asEvents(){
  if(!SB||!USER||asBusy)return;asBusy=true;
- try{const now=new Date().toISOString(),rows=Object.keys(S.daily||{}).filter(d=>S.daily[d]>0).map(d=>({user_id:USER.id,app:'lift',id:d,day:d,xp:Math.round(S.daily[d]),label:'Musculation',updated_at:now}));
+ try{/* XP earned outside a session (chests, bonuses) also counts for the shared AS level: the first catch-up lands on the oldest day, later ones on the day they are earned */
+  S.daily=S.daily||{};const dsum=Object.values(S.daily).reduce((x,y)=>x+(+y||0),0),gap=Math.round((S.xp||0)-dsum);
+  if(gap>0){const days=Object.keys(S.daily).sort(),d=!S.dailyFix&&days.length?days[0]:dkey(new Date());S.daily[d]=(S.daily[d]||0)+gap;S.dailyFix=true;ensureBoss();save(true)}else S.dailyFix=true;
+  const now=new Date().toISOString(),rows=Object.keys(S.daily||{}).filter(d=>S.daily[d]>0).map(d=>({user_id:USER.id,app:'lift',id:d,day:d,xp:Math.round(S.daily[d]),label:'Musculation',updated_at:now}));
   if(rows.length){const{error}=await SB.from('as_events').upsert(rows);if(error)throw error}
   const{data,error}=await SB.from('as_events').select('app,id,day,xp,label').eq('user_id',USER.id).neq('app','lift');if(error)throw error;
   const ej=JSON.stringify(data||[]);if(ej!==JSON.stringify(S.ext||[])){S.ext=data||[];ensureBoss();save(true);if(!SES)renderAll();else rHeader()}}
