@@ -1,0 +1,34 @@
+AS LIFT (AS Coaching) — installation et synchronisation
+
+1. SUPABASE (sauvegarde en ligne, 5 minutes, gratuit)
+   a. Sur supabase.com, ouvre un projet (tu peux réutiliser un projet existant :
+      la table a un nom à part, as_lift_profils).
+   b. SQL Editor > New query > colle le contenu de supabase.sql > Run.
+   c. Authentication > URL Configuration > Site URL : mets l'adresse de ton appli
+      (ex. https://as-lift.vercel.app). C'est là que renvoie le lien de confirmation par email.
+      Option : Authentication > Providers > Email > désactive « Confirm email » pour te connecter sans confirmation.
+   d. Project Settings > API : copie « Project URL » et la clé « anon public ».
+      Colle-les dans index.html, ligne SB_CONF={url:'',key:''} (tous tes appareils seront configurés d'office),
+      ou saisis-les dans l'appli : Journal > Compte et synchronisation.
+      La clé anon est publique par conception : la sécurité vient des règles RLS du fichier SQL.
+
+2. METTRE EN LIGNE
+   Dépôt GitHub avec tous les fichiers du dossier, puis Vercel > Add New Project > importer le dépôt.
+   (GitHub Pages fonctionne aussi.) L'adresse doit être en https.
+
+3. INSTALLER SUR LE TÉLÉPHONE
+   Android (Chrome) : menu ⋮ > « Installer l'application ».
+   iPhone (Safari) : Partager > « Sur l'écran d'accueil ».
+
+4. RÉCUPÉRER TA PROGRESSION ACTUELLE
+   Dans l'ancienne version : Journal > Copier la sauvegarde.
+   Dans l'appli installée : Journal > Restaurer > colle > Restaurer. Puis connecte-toi : tout part en ligne.
+
+Synchro : chaque modification est envoyée 1,5 s après, et récupérée à l'ouverture de l'appli.
+Si tu t'entraînes hors ligne sur deux appareils, les séances des deux sont fusionnées.
+Avant d'écraser des données locales par la version en ligne, l'appli en garde une copie (clé quete-fonte-prev).
+
+Mise à jour : remplace index.html et change le numéro dans sw.js (as-lift-v1 → v2).
+
+Icônes : icon-192.png, icon-512.png et icon-maskable.png (version recadrée pour Android).
+Ta progression de Quête de Fonte est conservée : l'appli lit la même sauvegarde.
