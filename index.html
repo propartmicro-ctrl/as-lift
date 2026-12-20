@@ -293,6 +293,8 @@ const ANIM=(()=>{
   ipress:{A:{an:'hip',ax:95,ay:108,t:-125,th:70,sh:0,ua:30,fa:170},B:{ua:165,fa:165},sc:[['l',28,62,92,112],['l',92,112,124,112],['l',100,112,100,150]],pp:'db'},
   pullover:{A:{an:'hip',ax:100,ay:106,t:-90,th:70,sh:0,ua:-95,fa:-95},B:{ua:180,fa:180},sc:BENCH,pp:'db'},
   legpress:{A:{an:'hip',ax:62,ay:120,t:-130,th:150,sh:80,ua:90,fa:60},B:{th:112,sh:112},sc:[['l',24,84,72,128],['pf']]},
+  calf:{A:{ua:5,fa:10},B:{ay:141},sc:[['r',76,151,48,7]]},
+  pallof:{A:{ax:95,ua:-60,fa:80},B:{ua:88,fa:90},sc:[['c',196,72]],pp:'h'},
   jack:{A:{front:1,an:'hip',ax:100,ay:82,ua:10,fa:10,th:3,sh:3},B:{ay:86,ua:160,fa:170,th:20,sh:20}},
   armc:{A:{an:'hip',ax:100,ay:82,ua:0,fa:0},B:{ua:360,fa:360}},
   march:{A:{an:'hip',ax:100,ay:82,th:90,sh:0,th2:0,sh2:0,ua:-40,fa:-20,ua2:40,fa2:60},B:{th:0,th2:90,ua:40,fa:60,ua2:-40,fa2:-20}},
@@ -394,6 +396,10 @@ const EX=[
  {id:'halo',n:'Halo kettlebell',eq:['K','G'],k:'k',g:8,z:{epaules:.6,abdos:.4},r:10,x:1.3,a:'halo',c:'Fais le tour de la tête, abdos serrés, alterne le sens à chaque rep.'},
  {id:'twist',n:'Russian twist',eq:['K','G'],k:'k',g:8,z:{abdos:1},r:20,x:.8,a:'twist',c:'Pieds décollés si possible, la kettlebell touche le sol de chaque côté.'},
  {id:'roue',n:'Roue abdominale',eq:['R','G'],k:'c',lab:'Roue abdominale',z:{abdos:.8,epaules:.2},r:8,x:4,a:'rollout',c:'À genoux, bassin rentré, ne creuse jamais le bas du dos. Va seulement aussi loin que tu contrôles.'},
+ {id:'bulgare',n:'Squat bulgare',eq:['H','G'],k:'h',g:12,z:{jambes:1},r:8,x:1.6,a:'lunge',p:'db',c:'Pied arrière posé sur une chaise ou un banc, descends droit, genou avant au-dessus de la cheville. Reps par jambe.'},
+ {id:'rdl1',n:'Soulevé de terre sur une jambe',eq:['H','G'],k:'h',g:12,z:{jambes:.7,dos:.3},r:8,x:1.5,a:'hinge',c:'Une jambe part vers l\'arrière, dos plat, hanches de face : la stabilité dont tu as besoin en fin de marathon. Reps par jambe.'},
+ {id:'pallof',n:'Pallof press',eq:['W','G'],k:'m',z:{abdos:1},r:10,kg:7.5,x:1.1,a:'pallof',c:'De profil à la poulie, pousse les mains devant toi sans laisser le buste tourner. Reps par côté.'},
+ {id:'mollets',n:'Mollets debout',eq:['T'],k:'c',z:{jambes:1},r:20,x:.8,a:'calf',c:'Sur une marche, talons dans le vide : monte haut, redescends en 3 secondes. Sur une jambe pour corser.'},
  {id:'pompes',n:'Pompes',eq:['T'],k:'c',z:{pecs:.6,bras:.2,epaules:.2},r:12,x:2.5,a:'pushup',c:'Corps gainé comme une planche, poitrine à un poing du sol.'},
  {id:'pserrees',n:'Pompes mains serrées',eq:['T'],k:'c',z:{bras:.6,pecs:.4},r:10,x:2.6,a:'pushup',c:'Mains sous les épaules, coudes qui frôlent les côtes.'},
  {id:'piquees',n:'Pompes piquées',eq:['T'],k:'c',z:{epaules:.8,bras:.2},r:10,x:2.6,a:'pike',c:'Fesses hautes en V inversé, la tête descend entre les mains.'},
@@ -562,7 +568,7 @@ function rHero(){
   <p style="margin:6px 0 0;font-size:14px">${b.beaten?'Vaincu. Un nouveau boss arrive lundi.':`<b>${b.hp}</b> PV sur ${b.max}. Chaque point d'XP lui inflige 1 dégât. ${days>1?days+' jours':'Dernier jour'} pour l'abattre.`}</p></div>`;
  const ws=wkStart(new Date()),today=dkey(new Date()),days7=[...Array(7)].map((_,i)=>{const d=new Date(ws);d.setDate(d.getDate()+i);return dkey(d)});
  const cnt=S.hist.filter(h=>days7.includes(h.d)).length;
- $('wkT').textContent=cnt+(cnt>1?' séances':' séance')+' cette semaine · objectif 3'+(streak()>1?' · '+streak()+' semaines réussies d\'affilée':'');
+ $('wkT').textContent=(S.prog&&S.prog.kind==='tri'&&daysToRace()>0?'J-'+daysToRace()+' avant le FrenchMan · ':'')+cnt+(cnt>1?' séances':' séance')+' cette semaine · objectif '+(S.prog&&S.prog.kind==='tri'?Math.max(slotsAt(progWeek()).length,0):3)+(streak()>1?' · '+streak()+' semaines réussies d\'affilée':'');
  $('wk').innerHTML=days7.map((d,i)=>`<div><span class="${S.hist.some(h=>h.d===d)?'on':''} ${d===today?'today':''}">${'LMMJVSD'[i]}</span></div>`).join('');
  const di=[...today].reduce((a,c)=>a*31+c.charCodeAt(0)>>>0,7)%DEFIS.length,df=DEFIS[di],done=S.defi[today];
  $('defi').innerHTML=`<div style="flex:1 1 220px"><span class="mut" style="font-size:13px">Défi du jour · +40 XP ${Z[df[1]]}</span><h3 style="margin:2px 0 0">${df[0]}</h3></div>
@@ -657,47 +663,88 @@ function rQuest(){
 
 const upTag=(u,inl)=>u?`<span class="up" style="${inl?'display:inline;':''}color:${u[0]==='+'?'#1f9d55':u==='Calibrage'?'var(--coral)':'#d9480f'}">${u[0]==='+'?'↑ ':''}${u}</span>`:'';
 /* ---------- programme ---------- */
+/* Triathlon: 20 weeks from Mon 21 Dec 2026 to the FrenchMan XXL, Sat 8 May 2027, 07:00 */
+const TRI={start:'2026-12-21',race:'2027-05-08',name:'FrenchMan',plan:['ADP','ADP','FL6','FL6','FL5','ALG','FL5','FMX','PUI','PUI','PUI','ALG','PUI','PUI','MNT','MNT','MNT','MNT','TAP','OFF']};
+Object.assign(PHN,{ADP:['Adaptation',3,10,75,.9],FL6:['Force lourde',4,6,120,1.12],FL5:['Force lourde',4,5,150,1.16],FMX:['Force max',5,4,150,1.2],ALG:['Allègement',2,8,75,.8],PUI:['Puissance',3,5,120,1.1],MNT:['Entretien',2,6,120,1.1],TAP:['Affûtage',2,8,60,.7],OFF:['Coupure',0,0,0,1]});
+Object.assign(PHC,{Adaptation:'#e4e6ec','Force lourde':'#9fb0ff','Force max':'#5b74ff',Allègement:'#dfe4ff',Puissance:'#ff6b2c',Entretien:'#ffd3bf',Affûtage:'#c9cfdd',Coupure:'#bfe6cf'});
+const TRID={Adaptation:'Reprise technique pendant les fêtes : 3 séries de 10, charges modérées.','Force lourde':'Lourd et peu de répétitions, 2 à 3 min de repos : la phase qui rend ta foulée et ton coup de pédale plus économes.','Force max':'5 séries de 4 : le pic de force avant de passer à la vitesse.',Allègement:'Semaine légère : 2 séries, charges réduites, pour absorber le travail.',Puissance:'Montée explosive, descente contrôlée, et plus de gainage : la force devient vitesse.',Entretien:'Une séance par semaine pour garder la force sans fatiguer : ton volume en triathlon augmente.',Affûtage:'Une séance très légère de gainage et d\'activation.',Coupure:'Semaine de course : pas de muscu. Repose-toi, c\'est samedi !'};
+const TRIS={A:['A','Jambes et chaîne postérieure'],B:['B','Haut du corps et gainage'],C:['C','Entretien complet']};
+const TRIG={A:[['squatb','presscuisse','bulgare','goblet'],['sdt','rdl1','rdl','hipthrust','pont'],['legext','fentes','fentespdc'],['legcurl'],['mollets']],
+ B:[['tractions','tirvert'],['rowpb','rowbar','rowh','rowinv'],['devep','presse','pompes'],['pallof','planlat'],['roue','planche'],['superman']],
+ C:[['squatb','bulgare','goblet','squatpdc'],['sdt','rdl1','rdl','pont'],['rowpb','rowbar','rowh','rowinv'],['pallof','planlat'],['roue','planche'],['mollets']]};
 const pDate=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
-const progWeek=()=>Math.round((wkStart(new Date())-pDate(S.prog.start))/6048e5);
-const phaseAt=w=>PHN[CYC[S.prog.weeks][Math.min(w,S.prog.weeks-1)]];
-function nextSlot(){const w=progWeek();if(w>=S.prog.weeks)return null;return SLOTS[S.prog.per].find(s=>!S.prog.done[w+'-'+s[0]])||null}
+const isTri=()=>S.prog&&S.prog.kind==='tri';
+const progLen=()=>isTri()?TRI.plan.length:S.prog.weeks;
+const progWeek=()=>{const w=Math.round((wkStart(new Date())-pDate(S.prog.start))/6048e5);return isTri()?Math.max(0,w):w};
+const phaseAt=w=>isTri()?PHN[TRI.plan[Math.min(w,TRI.plan.length-1)]]:PHN[CYC[S.prog.weeks][Math.min(w,S.prog.weeks-1)]];
+const phDesc=ph=>TRID[ph[0]]||PHD[ph[0]]||'';
+function slotsAt(w){if(!isTri())return SLOTS[S.prog.per];const k=TRI.plan[Math.min(w,TRI.plan.length-1)];return k==='OFF'?[]:k==='MNT'||k==='TAP'?[TRIS.C]:[TRIS.A,TRIS.B]}
+const daysToRace=()=>Math.round((pDate(TRI.race)-pDate(dkey(new Date())))/864e5);
+/* triathlon: choose A or B so heavy legs never land the day before a long session */
+function nextSlot(){
+ const w=progWeek();if(w>=progLen())return null;
+ const todo=slotsAt(w).filter(s=>!S.prog.done[w+'-'+s[0]]);if(!todo.length)return null;
+ if(QF.pick){const p=todo.find(s=>s[0]===QF.pick);if(p)return p}
+ if(!isTri()||todo.length===1)return todo[0];
+ const di=(new Date().getDay()+6)%7,L=S.prog.long||[5,6],eve=L.includes((di+1)%7),day=L.includes(di);
+ return eve||day?(todo.find(s=>s[0]==='B')||todo[0]):(todo.find(s=>s[0]==='A')||todo[0]);
+}
+function legWarn(s){if(!isTri()||!s||s[0]==='B')return'';const di=(new Date().getDay()+6)%7,L=S.prog.long||[5,6];
+ return L.includes((di+1)%7)?'Demain : sortie longue. Si tu peux, fais plutôt la séance B aujourd\'hui.':L.includes(di)?'Sortie longue aujourd\'hui : garde les jambes pour demain si possible.':''}
+function triPick(groups){const out=[];for(const g of groups){const e=g.map(id=>EXM[id]).find(e=>e&&avail(e)&&!out.includes(e));if(e)out.push(e)}return out}
 function startProg(weeks,per){
  const sess={},used={};
  for(const s of SLOTS[per]){const ex=pick(FOC[s[2]].z,per===2?6:5,used[s[2]]||[],false);sess[s[0]]=ex.map(e=>e.id);used[s[2]]=[...(used[s[2]]||[]),...sess[s[0]]]}
  S.prog={start:dkey(wkStart(new Date())),weeks,per,sess,done:{}};S.qf.mode='prog';save();makeQuest();rQuest();toast('Cycle de '+weeks+' semaines lancé');
 }
+function startTri(){
+ const sess={};for(const k of ['A','B','C'])sess[k]=triPick(TRIG[k]).map(e=>e.id);
+ S.prog={kind:'tri',start:TRI.start,sess,done:{},long:[5,6]};S.qf.mode='prog';QF.pick=null;save();makeQuest();renderAll();toast('Programme FrenchMan lancé');
+}
 function progQuest(){
  QF.plan=[];QF.slot=null;QF.ph=null;if(!S.prog)return;
  const s=nextSlot();if(!s)return;
- const w=progWeek(),ph=phaseAt(w),ids=S.prog.sess[s[0]],out=[];
+ const w=progWeek(),ph=phaseAt(w),ids=S.prog.sess[s[0]]||[],out=[];
  for(const id of ids){let e=EXM[id];
   if(!e||!avail(e)){const z0=e?Object.keys(e.z).sort((a,b)=>e.z[b]-e.z[a])[0]:'pecs';e=EX.find(x=>avail(x)&&(x.z[z0]||0)>=.5&&!ids.includes(x.id)&&!out.includes(x))}
   if(e&&!out.includes(e))out.push(e)}
- QF.slot=s;QF.ph=ph;QF.mod={id:'none',n:'',d:'',m:1,rest:ph[3]};QF.plan=out.map(e=>makeItem(e,ph));
+ QF.slot=s;QF.ph=ph;
+ QF.mod=ph[0]==='Puissance'?{id:'phase',n:'Puissance',d:'Montée explosive, descente contrôlée en 2 secondes.',m:1,rest:ph[3]}:{id:'none',n:'',d:'',m:1,rest:ph[3]};
+ QF.plan=out.map(e=>makeItem(e,ph));
 }
 function rProg(){
  const box=$('progBox');if(S.qf.mode!=='prog'){box.innerHTML='';return}
  const P=S.prog;
- if(!P){box.innerHTML=`<div class="card"><h3>Lance un cycle</h3><p style="margin:0 0 10px">Les mêmes séances reviennent chaque semaine, la charge monte de phase en phase, puis une semaine légère consolide tout.</p>
+ if(!P){const dr=daysToRace();
+  box.innerHTML=`<div class="card"><h3>Programme FrenchMan</h3><p style="margin:0 0 10px">20 semaines de muscu pour l'endurance, calées sur le FrenchMan XXL du samedi 8 mai 2027${dr>0?' (J-'+dr+')':''}. 2 séances par semaine, puis 1 à l'approche de la course, et jamais de grosse séance de jambes la veille d'une sortie longue.</p>
+  <div class="tl" style="grid-template-columns:repeat(20,minmax(0,1fr));gap:2px">${TRI.plan.map(k=>`<div title="${PHN[k][0]}" style="background:${PHC[PHN[k][0]]};height:26px;border-radius:4px"></div>`).join('')}</div>
+  <p class="mut" style="font-size:13px;margin:0 0 12px">Déc. → fév. : force lourde · fév. → mars : puissance et gainage · avril : entretien · mai : affûtage et coupure</p>
+  <button class="big" id="pTri">Démarrer le programme FrenchMan</button></div>
+  <div class="card"><h3>Ou un cycle classique</h3><p style="margin:0 0 10px">Les mêmes séances reviennent chaque semaine, la charge monte de phase en phase, puis une semaine légère consolide tout.</p>
   <div class="tl" style="grid-template-columns:repeat(6,minmax(0,1fr))">${[...CYC[6]].map(c=>`<div style="background:${PHC[PHN[c][0]]}">${PHN[c][0].slice(0,4)}</div>`).join('')}</div>
-  <p class="mut" style="font-size:14px;margin:0 0 12px">${Object.keys(PHD).map(k=>`<b>${k}</b> : ${PHD[k]}`).join('<br>')}</p>
   <h3>Durée du cycle</h3><div class="seg" id="pW"><button data-pw="6" class="on">6 semaines</button><button data-pw="8">8 semaines</button></div>
   <h3>Séances par semaine</h3><div class="seg" id="pN"><button data-pn="2">2</button><button data-pn="3" class="on">3</button><button data-pn="4">4</button></div>
-  <button class="big" id="pGo">Démarrer le cycle</button></div>`;
+  <button class="ghost" id="pGo">Démarrer le cycle classique</button></div>`;
   box.querySelectorAll('[data-pw],[data-pn]').forEach(b=>b.onclick=()=>{b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))});
+  $('pTri').onclick=startTri;
   $('pGo').onclick=()=>startProg(+box.querySelector('[data-pw].on').dataset.pw,+box.querySelector('[data-pn].on').dataset.pn);return}
- const w=progWeek(),slots=SLOTS[P.per];
- if(w>=P.weeks){const tot=P.weeks*slots.length,done=Object.keys(P.done).length,ok=done/tot>=.75;
-  box.innerHTML=`<div class="card"><h3>Cycle terminé</h3><p style="margin:0 0 10px"><b>${done} séances sur ${tot}</b>. ${ok?'Cycle bouclé : 3 coffres t\'attendent.':'Un coffre pour l\'effort. Vise 75 % des séances au prochain cycle pour en gagner 3.'}</p><button class="big" id="pEnd">Récupérer la récompense</button></div>`;
+ const w=progWeek(),len=progLen();
+ if(w>=len){const tot=isTri()?TRI.plan.reduce((a,k)=>a+(k==='OFF'?0:k==='MNT'||k==='TAP'?1:2),0):len*SLOTS[P.per].length,done=Object.keys(P.done).length,ok=done/tot>=.75;
+  box.innerHTML=`<div class="card"><h3>${isTri()?'Programme FrenchMan terminé':'Cycle terminé'}</h3><p style="margin:0 0 10px"><b>${done} séances sur ${tot}</b>. ${ok?'Cycle bouclé : 3 coffres t\'attendent.':'Un coffre pour l\'effort. Vise 75 % des séances au prochain cycle pour en gagner 3.'}</p><button class="big" id="pEnd">Récupérer la récompense</button></div>`;
   $('pEnd').onclick=()=>{S.chests+=ok?3:1;if(ok)S.cycles=(S.cycles||0)+1;S.prog=null;save();makeQuest();renderAll();toast(ok?'Cycle bouclé !':'Récompense récupérée')};return}
- const ph=phaseAt(w),ns=nextSlot();
- box.innerHTML=`<div class="card"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline"><h3>Semaine ${w+1} / ${P.weeks} · ${ph[0]}</h3><span class="mut" style="font-size:14px">${P.per} séances par semaine</span></div>
-  <div class="tl" style="grid-template-columns:repeat(${P.weeks},minmax(0,1fr))">${[...CYC[P.weeks]].map((c,i)=>`<div class="${i===w?'now':''}" style="background:${PHC[PHN[c][0]]};opacity:${i<w?.55:1}">${i+1}</div>`).join('')}</div>
-  <p style="margin:6px 0">${PHD[ph[0]]} Repos de ${ph[3]} s.</p>
-  <div class="slots">${slots.map(s=>`<span class="${P.done[w+'-'+s[0]]?'d':ns&&ns[0]===s[0]?'n':''}">${s[0]} · ${s[1]}</span>`).join('')}</div>
-  <p class="mut" style="font-size:14px;margin:0">${ns?'Prochaine séance : <b>'+ns[0]+' · '+ns[1]+'</b>.':'Semaine bouclée ! Repos, ou une séance libre pour le plaisir.'}</p>
-  <button class="ghost" id="pStop" style="margin-top:10px">Arrêter le programme</button></div>`;
- let c=0;$('pStop').onclick=()=>{if(!c){c=1;$('pStop').textContent='Confirmer l\'arrêt du cycle';return}S.prog=null;save();makeQuest();rQuest()};
+ const ph=phaseAt(w),slots=slotsAt(w),ns=nextSlot(),warn=legWarn(ns),tri=isTri(),ws=pDate(P.start);ws.setDate(ws.getDate()+7*w);
+ const plan=tri?TRI.plan.map(k=>PHN[k][0]):[...CYC[P.weeks]].map(c=>PHN[c][0]);
+ box.innerHTML=`<div class="card"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline"><h3>Semaine ${w+1} / ${len} · ${ph[0]}</h3><span class="mut" style="font-size:14px">${tri?(daysToRace()>0?'J-'+daysToRace()+' avant le FrenchMan':'Jour de course !'):P.per+' séances par semaine'}</span></div>
+  <div class="tl" style="grid-template-columns:repeat(${len},minmax(0,1fr));gap:${tri?2:4}px">${plan.map((n,i)=>`<div class="${i===w?'now':''}" style="background:${PHC[n]};opacity:${i<w?.5:1};${tri?'height:26px;border-radius:4px;font-size:11px':''}">${tri?'':i+1}</div>`).join('')}</div>
+  <p style="margin:6px 0">${phDesc(ph)}${ph[1]?' Repos de '+ph[3]+' s.':''}</p>
+  ${slots.length?`<div class="slots">${slots.map(s=>P.done[w+'-'+s[0]]?`<span class="d">${s[0]} · ${s[1]}</span>`:`<button data-slot="${s[0]}" class="ghost" style="${ns&&ns[0]===s[0]?'border:2px solid var(--coral);font-weight:700':''}">${s[0]} · ${s[1]}</button>`).join('')}</div>`:''}
+  ${warn?`<p style="margin:0 0 8px;font-weight:600;color:#d9480f">${warn}</p>`:''}
+  <p class="mut" style="font-size:14px;margin:0">${ns?'Séance proposée : <b>'+ns[0]+' · '+ns[1]+'</b>. Touche l\'autre pour changer.':slots.length?'Semaine bouclée ! Repos, ou une séance libre pour le plaisir.':'Pas de muscu cette semaine.'}</p>
+  ${tri?`<h3 style="margin-top:14px">Tes sorties longues</h3><div class="seg" style="margin-bottom:4px">${['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'].map((d,i)=>`<button data-long="${i}" class="${(P.long||[]).includes(i)?'on':''}" aria-pressed="${(P.long||[]).includes(i)}">${d}</button>`).join('')}</div><p class="mut" style="font-size:13px;margin:0">L'appli évite les jambes la veille de ces jours-là.</p>`:''}
+  <button class="ghost" id="pStop" style="margin-top:12px">Arrêter le programme</button></div>`;
+ box.querySelectorAll('[data-slot]').forEach(b=>b.onclick=()=>{QF.pick=b.dataset.slot;makeQuest();rQuest()});
+ box.querySelectorAll('[data-long]').forEach(b=>b.onclick=()=>{const i=+b.dataset.long,L=P.long=P.long||[];if(L.includes(i))L.splice(L.indexOf(i),1);else L.push(i);QF.pick=null;save();makeQuest();rQuest()});
+ let c=0;$('pStop').onclick=()=>{if(!c){c=1;$('pStop').textContent='Confirmer l\'arrêt du programme';return}S.prog=null;QF.pick=null;save();makeQuest();rQuest()};
 }
 function preview(i){
  const p=QF.plan[i],e=EXM[p.id],m=$('modal');
@@ -838,7 +885,7 @@ function endWorkout(){
  if(!q.logs.length){closeSes();return}
  closeEx(q.i);const now=new Date();
  S.hist.push({d:dkey(now),t:now.getTime(),xp:q.xp,n:q.logs.length,f:q.prog?'Programme S'+(q.prog.w+1)+' · '+q.prog.s+' '+q.prog.n:FOC[q.focus].n,mod:q.mod.id!=='none'?q.mod.n:'',sets:q.logs.map(l=>({id:l.id,k:l.k,r:l.r,kg:l.kg,e:l.e}))});
- if(q.prog&&S.prog)S.prog.done[q.prog.w+'-'+q.prog.s]=now.getTime();
+ if(q.prog&&S.prog)S.prog.done[q.prog.w+'-'+q.prog.s]=now.getTime();QF.pick=null;
  S.chests++;q.saved=1;save();
  if(S.qf.cool)runPhase('cool',summary);else summary();
 }
