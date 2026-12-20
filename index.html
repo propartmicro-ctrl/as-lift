@@ -7,6 +7,7 @@
 <meta name="theme-color" content="#0e0f12">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="AS Lift">
@@ -41,12 +42,12 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .anim svg{display:block;width:100%;height:100%}
 h1,h2,h3,.num,.big,.float,.gain,.lvl b,.zr b,.step b,.sbar b,.sum b,.durRow b,.brand b,[style*=Archivo]{font-stretch:112%}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style>
+.asback{display:inline-grid;place-items:center;width:36px;height:36px;margin-left:-8px;border-radius:10px;color:#fff;text-decoration:none}.asback:hover{background:#ffffff1a}.asic{width:30px;height:30px;border-radius:9px;flex:none}.ascoach{color:#c4c8d2;text-decoration:none;font-family:Inter,sans-serif;font-weight:600;font-size:13px;font-stretch:100%}.ascoach:hover{color:#fff}</style>
 </head>
 <body>
 
 <style>
-.top{background:var(--dark);color:#fff;padding:calc(14px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-left)) 20px}
+.top{background:var(--dark);color:#fff;border-bottom:4px solid #2546ff;padding:calc(14px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-left)) 20px}
 .brand{max-width:748px;margin:0 auto 14px;display:flex;align-items:center;gap:10px}.brand svg{width:30px;height:30px}.brand b{font-family:Archivo,sans-serif;font-weight:900;font-size:18px;letter-spacing:-.01em}
 .top .in{max-width:748px;margin:0 auto;display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center}
 .lvl{width:68px;height:68px;border-radius:50%;background:#2546ff;color:#fff;box-shadow:0 0 0 4px rgba(255,107,44,.9);display:grid;place-items:center;text-align:center;font-size:12px;line-height:1}
@@ -56,7 +57,7 @@ h1,h2,h3,.num,.big,.float,.gain,.lvl b,.zr b,.step b,.sbar b,.sum b,.durRow b,.b
 .top .bar i{background:var(--gold)}
 .top small{font-size:13px;font-weight:500;color:#c4c8d2}
 </style>
-<header class="top"><div class="brand"><svg viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" rx="32" fill="#2546ff"/><path d="M20 88 L41 30 L62 88" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/><path d="M99 38 C95 29 73 27 73 41 C73 54 99 51 99 66 C99 82 75 82 71 72" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/><path d="M36 67 L46 67" stroke="#0e0f12" stroke-width="8" stroke-linecap="round"/></svg><b>AS Lift</b><span style="margin-left:auto;font-size:13px;color:#9aa0ad">par AS Coaching</span></div><div class="in">
+<header class="top"><div class="brand"><a class="asback" href="../" aria-label="Retour à AS Coaching"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5 8 12l7 7"/></svg></a><img class="asic" src="icon-192.png" alt="" width="30" height="30"><b>AS Lift</b><a class="ascoach" href="../" style="margin-left:auto">AS Coaching</a></div><div class="in">
  <div class="lvl"><div>Niv.<b id="hLvl">1</b></div></div>
  <div><h1 id="hName">Antoine</h1><small id="hTitle">Recrue</small>
  <div class="bar"><i id="hXp" style="width:0"></i></div>
@@ -204,7 +205,7 @@ textarea,input[type=text],input[type=email],input[type=password],input[type=url]
   <p class="mut" style="margin:14px 0 6px">Sauvegarde : ta progression vit dans ce navigateur. Copie-la pour la transférer (par exemple vers l'appli installée).</p>
   <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="ghost" id="exp">Copier la sauvegarde</button><button class="ghost" id="imp">Restaurer</button><button class="ghost" id="rst">Remise à zéro</button></div>
   <textarea id="bk" rows="4" style="display:none;margin-top:10px" placeholder="Colle ta sauvegarde ici puis appuie sur Restaurer"></textarea>
-  <p class="mut" style="font-size:13px;margin:12px 0 0">Version 2026.12.20 c · niveau AS commun</p>
+  <p class="mut" style="font-size:13px;margin:12px 0 0">Version 2026.12.20 d · identité AS Coaching</p>
  </div>
 </section>
 </main>
