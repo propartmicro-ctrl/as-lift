@@ -205,7 +205,7 @@ textarea,input[type=text],input[type=email],input[type=password],input[type=url]
   <p class="mut" style="margin:14px 0 6px">Sauvegarde : ta progression vit dans ce navigateur. Copie-la pour la transférer (par exemple vers l'appli installée).</p>
   <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="ghost" id="exp">Copier la sauvegarde</button><button class="ghost" id="imp">Restaurer</button><button class="ghost" id="rst">Remise à zéro</button></div>
   <textarea id="bk" rows="4" style="display:none;margin-top:10px" placeholder="Colle ta sauvegarde ici puis appuie sur Restaurer"></textarea>
-  <p class="mut" style="font-size:13px;margin:12px 0 0">Version 2026.12.20 e · identité AS Coaching</p>
+  <p class="mut" style="font-size:13px;margin:12px 0 0">Version 2026.12.20 f · identité AS Coaching</p>
  </div>
 </section>
 </main>
@@ -458,7 +458,7 @@ let S,SES=null,PH=null,restT=null,chT=null,AC=null,WL=null;
 let QF={mod:NOMOD,plan:[]};
 const def=()=>({v:3,mt:0,name:'Antoine',xp:0,zx:Object.fromEntries(ZK.map(k=>[k,0])),hist:[],rec:{},last:{},relics:{},chests:0,beaten:0,nrec:0,cycles:0,boss:null,defi:{},prog:null,daily:{},ext:[],bossPaid:{},gear:{W:1,H:1,K:1,R:1},hw:5,kw:4,qf:{dur:30,focus:'full',warm:1,cool:1,mode:'libre'},rem:{days:[0,2,4],time:'18:30'}});
 const save=quiet=>{if(!quiet)S.mt=Date.now();try{localStorage.setItem('quete-fonte',JSON.stringify(S))}catch(e){}if(!quiet)queuePush()};
-const AS_APP={lift:'muscu',run:'course',ride:'vélo',swim:'natation',other:'autre'};
+const AS_APP={lift:'muscu',run:'course',ride:'vélo',swim:'natation',multi:'multi',other:'autre'};
 const extXp=()=>(S.ext||[]).filter(e=>e.app!=='lift').reduce((a,e)=>a+(+e.xp||0),0);
 const lv=()=>{const x=S.xp+extXp();let l=1;while(75*l*(l+1)<=x)l++;const lo=75*(l-1)*l,hi=75*l*(l+1);return{l,r:x-lo,n:hi-lo}};
 const title=l=>TITLES.filter(t=>l>=t[0]).pop()[1];
