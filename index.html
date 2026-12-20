@@ -113,6 +113,13 @@ input[type=range]{width:100%;accent-color:var(--coral);height:44px}
 .plan .s{font-weight:700;white-space:nowrap;text-align:right}
 .phase{display:flex;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--gold) 16%,transparent);margin:6px 0;font-size:15px}
 .up{color:#1f9d55;font-size:13px;font-weight:700;display:block}
+.eff{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.eff button{border-radius:16px;padding:12px 6px;display:grid;gap:2px;text-align:center;background:color-mix(in srgb,var(--coral) 12%,var(--card));border:1px solid var(--line)}
+.eff button:nth-child(2){background:var(--coral);color:#fff;border-color:var(--coral)}
+.eff button:nth-child(3){background:var(--gold);color:var(--dark);border-color:var(--gold)}
+.eff b{font-family:Archivo,sans-serif;font-stretch:112%;font-weight:800;font-size:18px}
+.eff small{font-size:12px;line-height:1.25;opacity:.85}
+.eff button:active{transform:scale(.97)}
 .sum{display:flex;gap:18px;flex-wrap:wrap;margin:6px 0 14px}
 .sum div{font-size:13px}.sum b{display:block;font-family:Archivo,sans-serif;font-weight:800;font-size:22px}
 .mod{background:color-mix(in srgb,var(--gold) 25%,transparent);border-radius:12px;padding:10px 12px;margin-top:10px;font-size:15px}
@@ -571,15 +578,22 @@ function streak(){const m=weekCounts();let n=0,d=wkStart(new Date());if((m[dkey(
 const warmList=()=>[...WARM,WARMX[S.qf.focus]];
 const phSec=l=>l.reduce((a,x)=>a+x[2],0);
 /* ph = phase of a program week [name,sets,reps,rest,loadFactor] or null for a free quest */
+/* effort: 1 facile (3+ reps en réserve), 2 juste (1-2), 3 limite (0). Old entries without effort count as juste. */
 function makeItem(e,ph){
- const key=keyOf(e),lp=S.last[key],st=stepOf(e),f=ph?ph[4]:1,dl=ph&&ph[0]==='Décharge',inc=e.t?5:1;let tg=e.r,kg=kgOf(e),up='';
+ const key=keyOf(e),lp=S.last[key],st=stepOf(e),f=ph?ph[4]:1,dl=ph&&ph[0]==='Décharge',inc=e.t?5:1,ef=lp?(lp.eff||2):2,heavy=lp&&(lp.lim||0)>=2;let tg=e.r,kg=kgOf(e),up='',cal=!lp;
  if(st){
   kg=lp?lp.kg*f/(lp.f||1):kg*f;
-  if(lp&&lp.hit&&(lp.f||1)===f&&!dl){kg+=st;up='+'+fmt(st)+' kg'}
+  if(heavy&&!dl){kg*=.9;up='↓ allègement'}
+  else if(lp&&lp.hit&&(lp.f||1)===f&&!dl){const n=ef===1?2:ef===3?0:1;if(n){kg+=n*st;up='+'+fmt(n*st)+' kg'}}
+  else if(lp&&!lp.hit&&ef===3&&!dl){kg-=st;up='−'+fmt(st)+' kg'}
   kg=Math.max(st,Math.round(kg/st)*st);tg=e.t?(lp?lp.tg:e.r):(ph?ph[2]:e.r);
- }else if(lp){tg=lp.tg;if(lp.hit&&!dl){tg=Math.min(lp.tg+inc,e.t?120:40);up=e.t?'+5 s':'+1 rep'}}
+ }else if(lp){tg=lp.tg;
+  if(heavy&&!dl){tg=Math.max(1,Math.round(tg*.85));up='↓ allègement'}
+  else if(lp.hit&&!dl){const n=ef===1?2:ef===3?0:1;if(n){tg=Math.min(lp.tg+n*inc,e.t?120:40);up='+'+n*inc+(e.t?' s':n>1?' reps':' rep')}}
+  else if(!lp.hit&&ef===3&&!dl){tg=Math.max(1,lp.tg-inc);up='−'+inc+(e.t?' s':' rep')}}
+ if(cal)up='Calibrage';
  const tgb=tg;if(dl&&!st)tg=Math.max(1,Math.round(tg*.7));
- return{id:e.id,key,st,kg,tg,tgb,f,dl,up,lab:labOf(e),sets:ph?ph[1]:3,done:0};
+ return{id:e.id,key,st,kg,tg,tgb,f,dl,up,cal,lab:labOf(e),sets:ph?ph[1]:3,done:0};
 }
 function pick(fz,n,excl=[],seedLast=true){
  const L=Object.fromEntries(ZK.map(k=>[k,zl(S.zx[k])]));
@@ -638,9 +652,10 @@ function rQuest(){
  $('phW').innerHTML=q.warm?`<div class="phase"><b>Échauffement</b><span>${warmList().length} mouvements · ${Math.round(phSec(warmList())/60)} min</span></div>`:'';
  $('phC').innerHTML=q.cool?`<div class="phase"><b>Retour au calme</b><span>${COOL.length} étirements · ${Math.round(phSec(COOL)/60)} min</span></div>`:'';
  $('plan').innerHTML=QF.plan.map((p,i)=>{const e=EXM[p.id];return `<li data-pv="${i}"><div class="th anim">${svgA(ANIM.draw(e.a,.75,e.p))}</div><div><b>${e.n}</b><br><span class="chip">${p.lab}</span>${Object.keys(e.z).filter(k=>e.z[k]>=.3).map(k=>`<span class="chip">${Z[k]}</span>`).join('')}</div>
-  <div class="s">${p.sets} × ${p.tg}${e.t?' s':''}${p.kg?`<br><span class="mut">${fmt(p.kg)} kg</span>`:''}${p.up?`<span class="up">↑ ${p.up}</span>`:''}</div></li>`}).join('')||`<li class="mut">${pm?'Pas de séance de programme à faire pour l\'instant.':'Aucun exercice possible avec ce matériel et cette cible.'}</li>`;
+  <div class="s">${p.sets} × ${p.tg}${e.t?' s':''}${p.kg?`<br><span class="mut">${fmt(p.kg)} kg</span>`:''}${upTag(p.up,0)}</div></li>`}).join('')||`<li class="mut">${pm?'Pas de séance de programme à faire pour l\'instant.':'Aucun exercice possible avec ce matériel et cette cible.'}</li>`;
 }
 
+const upTag=(u,inl)=>u?`<span class="up" style="${inl?'display:inline;':''}color:${u[0]==='+'?'#1f9d55':u==='Calibrage'?'var(--coral)':'#d9480f'}">${u[0]==='+'?'↑ ':''}${u}</span>`:'';
 /* ---------- programme ---------- */
 const pDate=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
 const progWeek=()=>Math.round((wkStart(new Date())-pDate(S.prog.start))/6048e5);
@@ -739,8 +754,9 @@ function startSession(){
  if(S.qf.warm)runPhase('warm',rSes);else rSes();
 }
 function enterEx(){const it=SES.plan[SES.i];SES.r=it.tg;SES.kg=it.kg}
-function closeEx(i){const it=SES.plan[i];if(!it.done)return;const last=SES.logs.filter(l=>l.i===i).pop();
- S.last[it.key]={tg:it.tgb??it.tg,kg:last.kg||it.kg,f:it.f||1,hit:!it.dl&&!!SES.hit[i]&&it.done>=it.sets}}
+function closeEx(i){const it=SES.plan[i];if(!it.done)return;const L=SES.logs.filter(l=>l.i===i),last=L[L.length-1],prev=S.last[it.key];
+ const av=L.reduce((a,l)=>a+(l.e||2),0)/L.length,eff=av<1.5?1:av>=2.5?3:2;
+ S.last[it.key]={tg:it.tgb??it.tg,kg:last.kg||it.kg,f:it.f||1,hit:!it.dl&&!!SES.hit[i]&&it.done>=it.sets,eff,lim:it.dl?0:eff===3?((prev&&prev.lim)||0)+1:0}}
 function rSes(){
  clearInterval(restT);clearInterval(chT);
  const q=SES,it=q.plan[q.i],e=EXM[it.id],tot=q.plan.reduce((a,p)=>a+p.sets,0);
@@ -753,44 +769,61 @@ function rSes(){
  <span class="chip">${it.lab}</span>${Object.keys(e.z).filter(k=>e.z[k]>=.3).map(k=>`<span class="chip">${Z[k]}</span>`).join('')}
  <p class="cue">${e.c}</p>
  ${q.mod.id!=='none'?`<p class="mut" style="margin:0 0 10px">${q.mod.n} : ${q.mod.d}</p>`:''}
- <div class="tgt">Série ${it.done+1} / ${it.sets} · objectif ${it.tg} ${e.t?'secondes':'reps'}${it.kg?` à ${fmt(it.kg)} kg`:''}${it.up?` <span class="up" style="display:inline">↑ ${it.up}</span>`:''}</div>
+ <div class="tgt">Série ${it.done+1} / ${it.sets} · objectif ${it.tg} ${e.t?'secondes':'reps'}${it.kg?` à ${fmt(it.kg)} kg`:''}${upTag(it.up,1)}</div>
  <div class="step"><button data-st="r-" aria-label="moins">−</button><div><b>${q.r}</b><small>${e.t?'secondes tenues':'répétitions faites'}</small></div><button data-st="r+" aria-label="plus">+</button></div>
  ${it.st?`<div class="step"><button data-st="k-" aria-label="moins de charge">−</button><div><b>${fmt(q.kg)}</b><small>kg</small></div><button data-st="k+" aria-label="plus de charge">+</button></div>`:''}
  ${e.t?`<button class="btn2" id="chr" style="width:100%;margin-bottom:12px">Lancer le chrono ${it.tg} s</button>`:''}
  <div class="gain">+${prev} XP${q.combo>=2?` · combo ×${q.combo}`:''}</div>
- <button class="big" id="sOk">Valider la série</button>
+ <div class="eff"><button data-eff="1"><b>Facile</b><small>3 reps ou + en réserve</small></button><button data-eff="2"><b>Juste</b><small>1 à 2 en réserve</small></button><button data-eff="3"><b>Limite</b><small>plus rien en réserve</small></button></div>
+ <p class="mut" style="font-size:13px;text-align:center;margin:8px 0 0">Valide la série en disant ce qu'il te restait sous le pied.${it.cal?' Séance de calibrage : la charge s\'ajuste fort entre les séries.':''}</p>
  <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap"><button class="ghost" id="sNx">Exercice suivant</button><button class="ghost" id="sFin">Terminer la séance</button></div></div>`;
  anim($('exA'),e.a,e.p);
  $('ses').querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{const a=b.dataset.st;
   if(a[0]==='r')q.r=Math.max(0,q.r+(a[1]==='+'?1:-1)*(e.t?5:1));else q.kg=Math.max(0,+(q.kg+(a[1]==='+'?1:-1)*it.st).toFixed(2));rSes()});
- $('sOk').onclick=validate;
+ $('ses').querySelectorAll('[data-eff]').forEach(b=>b.onclick=()=>validate(+b.dataset.eff));
  $('sNx').onclick=()=>{closeEx(q.i);if(q.i>=q.plan.length-1)return endWorkout();q.i++;q.combo=0;enterEx();rSes()};
  $('sFin').onclick=endWorkout;
  $('sQ').onclick=()=>{if(!q.quit){q.quit=1;rSes();return}if(q.logs.length)endWorkout();else closeSes()};
  if(e.t)$('chr').onclick=()=>{unlock();const end=Date.now()+it.tg*1000;const b=$('chr');
   clearInterval(chT);chT=setInterval(()=>{if(!b.isConnected)return clearInterval(chT);const left=Math.ceil((end-Date.now())/1000);if(left<=0){clearInterval(chT);beep(1040);q.r=Math.max(q.r,it.tg);b.textContent='Tenu ! Valide la série';const v=$('ses').querySelector('.step b');if(v)v.textContent=q.r;return}b.textContent=left+' s… tiens bon'},200)};
 }
-function validate(){
- unlock();const q=SES,it=q.plan[q.i],e=EXM[it.id],r=q.r,kg=it.kg?q.kg:0;
+function validate(eff){
+ eff=eff||2;unlock();const q=SES,it=q.plan[q.i],e=EXM[it.id],r=q.r,kg=it.kg?q.kg:0;
  if(r<=0){toast('Indique ce que tu as fait');return}
  const hit=r>=it.tg,g=Math.round(xpBase(e,r,kg)*q.mod.m*(1+Math.min(q.combo,5)*.05));
  q.combo=hit?q.combo+1:0;q.hit[q.i]=(q.hit[q.i]??true)&&hit;
  const old=S.rec[it.key],val=e.t||!kg?r:+(kg*(1+r/30)).toFixed(1),lab=e.t?r+' s':kg?fmt(kg)+' kg × '+r:r+' reps';
  let rec=0;if(!old||val>old.v){if(old){rec=1;S.nrec++;q.recs.push(e.n+' : '+lab)}S.rec[it.key]={v:val,s:lab,d:dkey(new Date())}}
  const gain=g+(rec?25:0);
- q.logs.push({i:q.i,id:e.id,k:it.key,r,kg});it.done++;q.xp+=gain;
+ q.logs.push({i:q.i,id:e.id,k:it.key,r,kg,e:eff});it.done++;q.xp+=gain;q.note='';q.more=0;
+ if(it.done<it.sets)adjust(it,e,eff,hit,r);
  addXP(gain,e.z);floatXP(gain);if(rec)toast('Nouveau record : '+e.n+' (+25 XP)');
  if(it.done>=it.sets){closeEx(q.i);if(q.i>=q.plan.length-1)return endWorkout();q.i++;enterEx()}
  rest();
 }
+/* adjust the next set of the same exercise from the effort just given */
+function adjust(it,e,eff,hit,r){
+ const q=SES;
+ if(it.st){
+  if(eff===1&&hit){const n=it.cal?3:2;it.kg+=n*it.st;q.kg=it.kg;q.note='Trop facile : charge montée à '+fmt(it.kg)+' kg pour la série suivante.'}
+  else if(eff===3&&!hit){const n=it.cal?2:1;it.kg=Math.max(it.st,it.kg-n*it.st);q.kg=it.kg;q.note='Charge baissée à '+fmt(it.kg)+' kg pour finir proprement.'}
+  else if(eff===3){q.more=15;q.note='Série à la limite : garde cette charge, 15 s de repos en plus.'}
+  else q.note='Bonne charge, on garde '+fmt(it.kg)+' kg.';
+ }else{
+  if(eff===1&&hit){q.r=r+(e.t?10:2);q.note=e.t?'Trop facile : vise '+q.r+' s.':'Trop facile : vise '+q.r+' reps, ou descends en 3 secondes.'}
+  else if(eff===3){q.more=15;q.r=Math.max(1,Math.min(r,it.tg));q.note='À la limite : 15 s de repos en plus, même objectif.'}
+  else q.note='Bon rythme, même objectif.';
+ }
+}
 function rest(){
- const q=SES,sec=q.mod.rest||75;let E=Date.now()+sec*1000;
+ const q=SES,sec=(q.mod.rest||75)+(q.more||0);let E=Date.now()+sec*1000;
  const it=q.plan[q.i],e=EXM[it.id],C=2*Math.PI*90;
  $('ses').innerHTML=`<div class="ses" style="text-align:center"><div class="sbar"><span></span><b>+${q.xp} XP</b></div>
  <h2 style="font-size:28px;margin-top:10px">Récupère</h2>
  <div class="restG"><svg class="ring" viewBox="0 0 200 200"><circle cx="100" cy="100" r="90" fill="none" stroke="var(--line)" stroke-width="14"/><circle id="rg" cx="100" cy="100" r="90" fill="none" stroke="var(--coral)" stroke-width="14" stroke-linecap="round" stroke-dasharray="${C}" transform="rotate(-90 100 100)"/><text id="rt" x="100" y="116" text-anchor="middle" font-family="Archivo" font-weight="800" font-size="48" fill="currentColor">${sec}</text></svg>
  <div class="anim" id="rA" style="height:180px"></div></div>
  <p class="mut" style="margin:0">Ensuite : série ${it.done+1} / ${it.sets}</p><h3 style="font-size:22px">${e.n}</h3>
+ ${q.note?`<p style="font-weight:600;margin:10px 0 0">${q.note}</p>`:''}
  ${q.combo>=2?`<p style="font-weight:700;color:var(--coral)">Combo ×${q.combo} : +${Math.min(q.combo,5)*5} % d'XP sur la prochaine série</p>`:''}
  <div style="display:flex;gap:10px;justify-content:center;margin-top:16px"><button class="ghost" id="r15">+15 s</button><button class="btn2" id="rGo">Passer</button></div></div>`;
  anim($('rA'),e.a,e.p);
@@ -804,7 +837,7 @@ function endWorkout(){
  clearInterval(restT);clearInterval(chT);const q=SES;
  if(!q.logs.length){closeSes();return}
  closeEx(q.i);const now=new Date();
- S.hist.push({d:dkey(now),t:now.getTime(),xp:q.xp,n:q.logs.length,f:q.prog?'Programme S'+(q.prog.w+1)+' · '+q.prog.s+' '+q.prog.n:FOC[q.focus].n,mod:q.mod.id!=='none'?q.mod.n:'',sets:q.logs.map(l=>({id:l.id,k:l.k,r:l.r,kg:l.kg}))});
+ S.hist.push({d:dkey(now),t:now.getTime(),xp:q.xp,n:q.logs.length,f:q.prog?'Programme S'+(q.prog.w+1)+' · '+q.prog.s+' '+q.prog.n:FOC[q.focus].n,mod:q.mod.id!=='none'?q.mod.n:'',sets:q.logs.map(l=>({id:l.id,k:l.k,r:l.r,kg:l.kg,e:l.e}))});
  if(q.prog&&S.prog)S.prog.done[q.prog.w+'-'+q.prog.s]=now.getTime();
  S.chests++;q.saved=1;save();
  if(S.qf.cool)runPhase('cool',summary);else summary();
