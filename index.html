@@ -650,10 +650,14 @@ const zc=l=>{const t=Math.min(1,(l-1)/9);return `hsl(231 ${30+t*70}% ${86-t*50}%
 const xpBase=(e,r,kg)=>e.t?r*e.x:r*(e.x+.55*Math.sqrt(kg||0));
 const RM=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches);
 
+/* whose save is on this device: the signed-in account, read from the shared session so that it also works offline */
+let OWN=null;
+const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}},lsKey=()=>'quete-fonte'+(OWN?'_'+OWN:'');
+const storedUid=()=>{const s=lsGet('qdf-auth');return s&&s.user&&s.user.id||null};
 let S,SES=null,PH=null,restT=null,chT=null,AC=null,WL=null;
 let QF={mod:NOMOD,plan:[]};
 const def=()=>({v:3,mt:0,name:'Antoine',xp:0,zx:Object.fromEntries(ZK.map(k=>[k,0])),hist:[],rec:{},last:{},relics:{},chests:0,beaten:0,nrec:0,cycles:0,boss:null,defi:{},prog:null,daily:{},ext:[],bossPaid:{},gear:{W:1,H:1,K:1,R:1},hw:5,kw:4,qf:{dur:30,focus:'full',warm:1,cool:1,mode:'libre'},rem:{days:[0,2,4],time:'18:30'}});
-const save=quiet=>{if(!quiet)S.mt=Date.now();ASBIL.slim(S.hist);try{localStorage.setItem('quete-fonte',JSON.stringify(S))}catch(e){}if(!quiet)queuePush()};
+const save=quiet=>{if(!quiet)S.mt=Date.now();ASBIL.slim(S.hist);try{localStorage.setItem(lsKey(),JSON.stringify(S))}catch(e){}if(!quiet)queuePush()};
 const AS_APP={lift:'muscu',run:'course',ride:'vélo',swim:'natation',multi:'multi',hybrid:'hybrid',mobility:'mobilité',cross:'cross',fuel:'nutrition',mind:'mental',other:'autre'};
 const extXp=()=>(S.ext||[]).filter(e=>e.app!=='lift').reduce((a,e)=>a+(+e.xp||0),0);
 const lv=()=>{const x=S.xp+extXp();let l=1;while(75*l*(l+1)<=x)l++;const lo=75*(l-1)*l,hi=75*l*(l+1);return{l,r:x-lo,n:hi-lo}};
@@ -1086,7 +1090,7 @@ function histUI(t){const h=S.hist.find(x=>x.t===t),m=$('modal');if(!h)return;let
  m.innerHTML=`<div class="sess"><h2 style="font-size:26px;margin:6px 0">${esc(h.f)}</h2><p class="mut" style="margin:0">${new Date(h.t).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})} · ${+h.n} série${h.n>1?'s':''} · +${num(+h.xp)} XP</p>${!h.b&&h.sets?`<div style="margin-top:12px">${h.sets.filter(s=>EXM[s.id]).map(s=>`<div>${EXM[s.id].n} : ${s.kg?fmt(s.kg)+' kg × '+s.r:s.r+(EXM[s.id].t?' s':' reps')}</div>`).join('')}</div>`:''}${bilV(h,b,n=>{h.b=n;if(n.x.hr){h.hr=n.x.hr;h.hrm=n.x.hrm||h.hrm}save();histUI(t);rLog();toast('Bilan complété avec ta montre')})}<div style="margin-top:16px"><button class="big" id="hX" style="width:100%">Fermer</button></div></div>`;
  m.classList.add('on');m.scrollTop=0;$('hX').onclick=()=>m.classList.remove('on')}
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-hb]');if(t)histUI(+t.dataset.hb)});
-function closeSes(){clearInterval(restT);clearInterval(chT);ASHR.stop();SES=null;AN=null;wake(false);$('ses').classList.remove('on');document.body.classList.remove('live');makeQuest();renderAll()}
+function closeSes(){clearInterval(restT);clearInterval(chT);ASHR.stop();SES=null;AN=null;wake(false);$('ses').classList.remove('on');document.body.classList.remove('live');makeQuest();renderAll();if((USER&&USER.id||storedUid())!==OWN){authed(USER);if(mine()&&!PULLED)pull()}}
 function endWorkout(){
  clearInterval(restT);clearInterval(chT);const q=SES;
  if(!q.logs.length){closeSes();return}
@@ -1207,14 +1211,28 @@ function ics(){
 
 /* ---------- synchronisation Supabase ---------- */
 const TABLE='as_lift_profils';
-let SB=null,USER=null,SYNC={state:'off'},pushT=null;
+let SB=null,USER=null,SYNC={state:'off'},pushT=null,PULLED=false,ASK=false;
+/* One save per account on this device: 'quete-fonte_<account>', and 'quete-fonte' when nobody is signed in.
+   OWN = account whose save is on screen. Nothing goes online unless it is the signed-in account and that account has been read once. */
+const mine=()=>!!(SB&&USER&&USER.id===OWN);
+const hasProg=d=>!!(d&&((d.hist||[]).length||d.xp>0));
+const sameProg=(a,b)=>{if(!a||!b)return false;const t=new Set((a.hist||[]).map(h=>h.t));return(b.hist||[]).some(h=>t.has(h.t))||!!a.mt&&a.mt===b.mt};
+const lsDel=k=>{try{localStorage.removeItem(k)}catch(e){}},lsPut=(k,v)=>{try{localStorage.setItem(k,typeof v==='string'?v:JSON.stringify(v));return true}catch(e){return false}};
+/* a workout under way keeps its save until it ends */
+function setOwner(id){id=id||null;if(id===OWN)return true;if(SES)return false;
+ clearTimeout(pushT);pushT=null;PULLED=false;ASK=false;OWN=id;load(lsGet(lsKey()));ensureBoss();makeQuest();renderAll();return true}
+function authed(u){const was=USER&&USER.id;USER=u||null;if(!u)PULLED=false;
+ if(!setOwner(USER&&USER.id)){rAcct();return}
+ rAcct();if(USER&&USER.id!==was)pull()}
 function sbConf(){let c={...SB_CONF};if(!c.url){try{const l=JSON.parse(localStorage.getItem('qdf-sb')||'null');if(l)c=l}catch(e){}}return c}
 const netMsg=err=>{const m=String(err&&err.message||err||'');return /fetch|network|load failed|cors/i.test(m)?'Connexion impossible : vérifie ton réseau. Ta progression reste sur cet appareil et partira ensuite.':m};
 function initSync(){
  const c=sbConf();SB=null;if(!c.url||!c.key){rAcct();return}
  const go=()=>{try{SB=window.supabase.createClient(c.url,c.key,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'qdf-auth'}});
-  SB.auth.getSession().then(({data})=>{USER=data.session?.user||null;rAcct();if(USER)pull()}).catch(err=>{SYNC={state:'error',msg:netMsg(err)};rAcct()});
-  SB.auth.onAuthStateChange((ev,ses)=>{const was=USER&&USER.id;USER=ses?.user||null;rAcct();if(USER&&USER.id!==was)pull()})}
+  SB.auth.getSession().then(({data})=>{const u=data.session?.user;if(u)authed(u);else rAcct()}).catch(err=>{SYNC={state:'error',msg:netMsg(err)};rAcct()});
+  SB.auth.onAuthStateChange((ev,ses)=>{const u=ses?.user;
+   /* offline with an old session: the save of the account stays on screen */
+   if(!u&&ev!=='SIGNED_OUT'&&storedUid()){USER=null;rAcct();return}authed(u)})}
   catch(err){SYNC={state:'error',msg:'Configuration Supabase invalide : vérifie l\'URL et la clé.'};rAcct()}};
  if(window.supabase)go();else{const l=$('sbLib');l.addEventListener('load',go);l.addEventListener('error',()=>{SYNC={state:'error',msg:'Module de synchronisation indisponible (hors ligne ?).'};rAcct()})}
 }
@@ -1230,39 +1248,56 @@ function mergeStates(R,L){
  return{M,extra};
 }
 async function pull(){
- if(!SB||!USER)return;
+ if(!SB||!USER)return;if(!mine()){if(!setOwner(USER.id))return}
+ const uid=USER.id,ok=()=>USER&&USER.id===uid&&OWN===uid;
  try{SYNC={state:'pending'};rAcct();
-  const{data,error}=await SB.from(TABLE).select('data').eq('user_id',USER.id).maybeSingle();if(error)throw error;
-  const R=data&&data.data;
-  if(R&&R.v&&(R.mt||0)>(S.mt||0)){
-   try{localStorage.setItem('quete-fonte-prev',JSON.stringify(S))}catch(e){}
-   const{M,extra}=mergeStates(R,S);load(M);ensureBoss();
+  const{data,error}=await SB.from(TABLE).select('data').eq('user_id',USER.id).maybeSingle();if(!ok())return;if(error)throw error;
+  const R=data&&data.data&&data.data.v?data.data:null,known=lsGet('quete-fonte-ok_'+uid);
+  let first=!known;
+  /* save kept by the previous version, which did not say whose it was: this account's only if the online copy knows it */
+  if(first&&lsGet('quete-fonte-mig')===uid){if(sameProg(R,S)||!hasProg(S))first=false;
+   else if(!SES){lsPut('quete-fonte',S);load(R);ensureBoss();save(true);makeQuest();renderAll()}}
+  /* first time on this device: the online copy is the base, whatever was done here before the first read is added to it */
+  const mg=R&&((R.mt||0)>(S.mt||0)||first&&R.mt!==S.mt)?mergeStates(R,S):null;lsPut('quete-fonte-ok_'+uid,'1');lsDel('quete-fonte-mig');PULLED=true;
+  if(mg){
+   lsPut(lsKey()+'-prev',S);
+   const{M,extra}=mg;load(M);ensureBoss();
    if(extra){save()}else save(true);
    if(!SES){makeQuest();renderAll()}toast('Progression récupérée en ligne');
    if(extra)await push(true);else{SYNC={state:'ok',at:Date.now()};rAcct()}
-  }else if(!R||!R.v||(R.mt||0)<(S.mt||0))await push(true);
+  }else if(!R?S.mt>0||hasProg(S):(R.mt||0)<(S.mt||0))await push(true);
   else{SYNC={state:'ok',at:Date.now()};rAcct()}
-  asEvents();
- }catch(err){SYNC={state:navigator.onLine===false?'offline':'error',msg:netMsg(err)};rAcct()}
+  if(!ok())return;
+  const an=lsGet('quete-fonte');if(hasProg(an)){if(sameProg(S,an)&&!SES){const{M,extra}=mergeStates(S,an);load(M);ensureBoss();lsDel('quete-fonte');if(extra){save();makeQuest();renderAll()}}else ASK=!lsGet('quete-fonte-non_'+uid)}
+  rAsk();asEvents();
+ }catch(err){if(!ok())return;SYNC={state:navigator.onLine===false?'offline':'error',msg:netMsg(err)};rAcct()}
 }
 function push(now){
- if(!SB||!USER)return Promise.resolve();clearTimeout(pushT);pushT=null;
- const run=async()=>{pushT=null;try{SYNC={state:'pending'};rAcct();
+ if(!mine())return Promise.resolve();clearTimeout(pushT);pushT=null;const uid=USER.id;
+ const run=async()=>{pushT=null;if(!mine()||USER.id!==uid)return;if(!PULLED)return pull();try{SYNC={state:'pending'};rAcct();
   const{error}=await SB.from(TABLE).upsert({user_id:USER.id,data:S,updated_at:new Date().toISOString()});if(error)throw error;SYNC={state:'ok',at:Date.now()};asEvents()}
   catch(err){SYNC={state:navigator.onLine===false?'offline':'error',msg:netMsg(err)}}rAcct()};
  if(now)return run();pushT=setTimeout(run,1500);return Promise.resolve();
 }
-function queuePush(){if(SB&&USER)push(false)}
+function queuePush(){if(mine())push(false)}
+/* progress made without an account, or left by someone else: never added without a yes */
+function rAsk(){let b=$('anonAsk');if(!ASK||!mine()){if(b)b.remove();return}if(b)return;
+ const an=lsGet('quete-fonte');if(!hasProg(an)){ASK=false;return}const n=(an.hist||[]).length;
+ b=document.createElement('div');b.id='anonAsk';b.className='card';b.setAttribute('role','region');b.setAttribute('aria-label','Progression trouvée sur cet appareil');
+ b.innerHTML=`<h3>Cette progression est-elle à toi ?</h3><p style="margin:0 0 10px">Cet appareil garde une progression sans compte : ${n?n+' séance'+(n>1?'s':'')+', ':''}${Math.round(an.xp||0).toLocaleString('fr-FR')} XP. Ajoute-la à ton compte seulement si c’est la tienne.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn2" type="button" id="anY">Oui, l’ajouter</button><button class="ghost" type="button" id="anN">Non</button></div>`;
+ document.querySelector('main').prepend(b);
+ $('anY').onclick=()=>{if(SES||!mine())return;const a=lsGet('quete-fonte');if(a)load(hasProg(S)?mergeStates(S,a).M:{...a,ext:S.ext});ensureBoss();save();lsDel('quete-fonte');ASK=false;rAsk();makeQuest();renderAll();toast('Progression ajoutée à ton compte')};
+ $('anN').onclick=()=>{lsPut('quete-fonte-non_'+OWN,'1');ASK=false;rAsk()}}
 /* AS Coaching: send muscu XP per day, read the XP of the other apps (AS Run, vélo, natation) */
 let asBusy=false;
 async function asEvents(){
- if(!SB||!USER||asBusy)return;asBusy=true;
+ if(!mine()||!PULLED||asBusy)return;asBusy=true;const uid=USER.id;
  try{/* XP earned outside a session (chests, bonuses) also counts for the shared AS level: the first catch-up lands on the oldest day, later ones on the day they are earned */
   S.daily=S.daily||{};const dsum=Object.values(S.daily).reduce((x,y)=>x+(+y||0),0),gap=Math.round((S.xp||0)-dsum);
   if(gap>0){const days=Object.keys(S.daily).sort(),d=!S.dailyFix&&days.length?days[0]:dkey(new Date());S.daily[d]=(S.daily[d]||0)+gap;S.dailyFix=true;ensureBoss();save(true)}else S.dailyFix=true;
   const now=new Date().toISOString(),rows=Object.keys(S.daily||{}).filter(d=>S.daily[d]>0).map(d=>({user_id:USER.id,app:'lift',id:d,day:d,xp:Math.round(S.daily[d]),label:'Musculation',updated_at:now}));
   if(rows.length){const{error}=await SB.from('as_events').upsert(rows);if(error)throw error}
-  const{data,error}=await SB.from('as_events').select('app,id,day,xp,label').eq('user_id',USER.id).neq('app','lift');if(error)throw error;
+  const{data,error}=await SB.from('as_events').select('app,id,day,xp,label').eq('user_id',USER.id).neq('app','lift');if(error)throw error;if(OWN!==uid)return;
   const ej=JSON.stringify(data||[]);if(ej!==JSON.stringify(S.ext||[])){S.ext=data||[];ensureBoss();save(true);if(!SES)renderAll();else rHeader()}}
  catch(e){}finally{asBusy=false}
 }
@@ -1274,7 +1309,7 @@ function rAcct(){
   <label for="sbU" class="mut">URL du projet</label><input type="url" id="sbU" placeholder="https://xxxx.supabase.co" autocomplete="off">
   <label for="sbK" class="mut" style="display:block;margin-top:8px">Clé anon public</label><input type="text" id="sbK" autocomplete="off">
   <button class="btn2" id="sbSave" style="margin-top:10px">Enregistrer</button>`;
- else if(!USER)h+=`<p style="margin:0 0 10px">Connecte-toi pour sauvegarder ta progression en ligne. Ta progression actuelle sera envoyée sur ton compte.</p>
+ else if(!USER)h+=`<p style="margin:0 0 10px">Connecte-toi pour sauvegarder ta progression en ligne. Chaque compte garde sa propre progression. Si cet appareil en contient déjà une, l’appli te demandera si elle est à toi.</p>
   <label for="sbE" class="f">Email<input type="email" id="sbE" autocomplete="email"></label>
   <label for="sbP" class="f">Mot de passe (6 caractères minimum)<input type="password" id="sbP" autocomplete="current-password"></label>
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn2" id="sbIn">Se connecter</button><button class="ghost" id="sbUp">Créer un compte</button>${SB_CONF.url?'':'<button class="ghost" id="sbRst">Changer de projet</button>'}</div>`;
@@ -1290,11 +1325,13 @@ function rAcct(){
  if($('sbUp'))$('sbUp').onclick=async()=>{if(!SB){msg('Module de synchronisation pas encore chargé, réessaie dans un instant.');return}const c2=cred();if(c2.password.length<6){msg('Mot de passe trop court.');return}msg('Création du compte…');
   try{const{data,error}=await SB.auth.signUp({...c2,options:{emailRedirectTo:location.origin+location.pathname}});if(error)msg(error.message);else if(!data.session)msg('Compte créé. Clique sur le lien reçu par email, puis connecte-toi ici.')}catch(err){msg(netMsg(err))}};
  if($('sbNow'))$('sbNow').onclick=()=>pull();
- if($('sbOut'))$('sbOut').onclick=async()=>{try{await SB.auth.signOut()}catch(e){}USER=null;SYNC={state:'off'};rAcct()};
+ if($('sbOut'))$('sbOut').onclick=async()=>{try{if(pushT)await push(true);await SB.auth.signOut()}catch(e){}SYNC={state:'off'};authed(null);rAsk()};
 }
 
 function start(data){
- let d=data&&data.v?data:null;if(!d){try{d=JSON.parse(localStorage.getItem('quete-fonte'))}catch(e){}}
+ /* first start with one save per account: the old single save moves to the signed-in account, to be checked at the first read */
+ OWN=storedUid();if(!lsGet('quete-fonte-v')){const old=lsGet('quete-fonte');if(OWN&&old&&!lsGet(lsKey())&&lsPut(lsKey(),old)&&lsPut('quete-fonte-mig',JSON.stringify(OWN)))lsDel('quete-fonte');lsPut('quete-fonte-v','2')}
+ let d=data&&data.v?data:lsGet(lsKey());
  load(d);ensureBoss();window.claude?.hot?.snapshot?.(()=>S);
  document.addEventListener('click',ev=>{const t=ev.target;
   const g=t.closest('[data-go]');if(g)go(g.dataset.go);
