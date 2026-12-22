@@ -507,7 +507,7 @@ let S,SES=null,PH=null,restT=null,chT=null,AC=null,WL=null;
 let QF={mod:NOMOD,plan:[]};
 const def=()=>({v:3,mt:0,name:'Antoine',xp:0,zx:Object.fromEntries(ZK.map(k=>[k,0])),hist:[],rec:{},last:{},relics:{},chests:0,beaten:0,nrec:0,cycles:0,boss:null,defi:{},prog:null,daily:{},ext:[],bossPaid:{},gear:{W:1,H:1,K:1,R:1},hw:5,kw:4,qf:{dur:30,focus:'full',warm:1,cool:1,mode:'libre'},rem:{days:[0,2,4],time:'18:30'}});
 const save=quiet=>{if(!quiet)S.mt=Date.now();try{localStorage.setItem('quete-fonte',JSON.stringify(S))}catch(e){}if(!quiet)queuePush()};
-const AS_APP={lift:'muscu',run:'course',ride:'vélo',swim:'natation',multi:'multi',hybrid:'hybrid',mobility:'mobilité',cross:'cross',fuel:'nutrition',other:'autre'};
+const AS_APP={lift:'muscu',run:'course',ride:'vélo',swim:'natation',multi:'multi',hybrid:'hybrid',mobility:'mobilité',cross:'cross',fuel:'nutrition',mind:'mental',other:'autre'};
 const extXp=()=>(S.ext||[]).filter(e=>e.app!=='lift').reduce((a,e)=>a+(+e.xp||0),0);
 const lv=()=>{const x=S.xp+extXp();let l=1;while(75*l*(l+1)<=x)l++;const lo=75*(l-1)*l,hi=75*l*(l+1);return{l,r:x-lo,n:hi-lo}};
 const title=l=>TITLES.filter(t=>l>=t[0]).pop()[1];
