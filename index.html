@@ -83,6 +83,7 @@ h3{font-size:18px;margin-bottom:6px}
 </style>
 <main class="wrap">
 <section class="view on" id="v-hero">
+ <div class="card" data-hrbox></div>
  <div class="card heroG"><div id="fig"></div><div><h3>Tes zones</h3><div id="zones"></div></div></div>
  <div id="remH"></div>
  <div class="card boss" id="bossC"></div>
@@ -127,6 +128,7 @@ input[type=range]{width:100%;accent-color:var(--coral);height:44px}
 @media(max-width:480px){.wheelBox{grid-template-columns:110px minmax(0,1fr)}#wheel{width:110px;height:110px}.plan li{grid-template-columns:52px minmax(0,1fr) auto;gap:10px}.plan .th{width:52px;height:48px}}
 </style>
 <section class="view" id="v-quest">
+ <div class="card" data-hrbox style="margin-top:14px"></div>
  <div class="seg" id="sMode" style="margin-top:14px"></div>
  <div id="progBox"></div>
  <div class="card">
@@ -149,7 +151,6 @@ input[type=range]{width:100%;accent-color:var(--coral);height:44px}
   <p class="mut" style="font-size:14px;margin:10px 0 0">Touche un exercice pour voir le mouvement ou le remplacer.</p>
   <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap"><button class="ghost" id="regen">Autre tirage</button></div>
  </div>
- <div class="card" id="hrBox"></div>
  <div style="margin-top:18px"><button class="big" id="go">Commencer la séance</button></div>
 </section>
 
@@ -358,40 +359,49 @@ const ANIM=(()=>{
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" async id="sbLib"></script>
 <script>/*ASHR*/
-/* AS Coaching · Bluetooth heart rate strap, shared by AS Run and AS Lift (AS Bike has its own in trainer.js).
+/* AS Coaching · Bluetooth heart rate strap, shared by every AS app (one tap to connect per app: the browser forgets the device on each page).
    Standard Heart Rate service 0x180D: Garmin HRM-Pro Plus, HRM-Dual, Polar H9/H10, Wahoo TICKR…
-   Markup: ASHR.row(buttonClass) · [data-hron] shown while a strap is in use · [data-hrv] live value.
+   Markup: ASHR.row(buttonClass,hint) · [data-hron] shown while a strap is in use, [data-hroff] while none is · [data-hrv] live value
+   · [data-hrc] connect button, its label when off in data-hrl. ASHR.ref(): threshold / max HR, replaced by apps that know better.
+   ASHR.since(): average and max since the strap was connected.
    ASHR.rec(active) starts averaging, ASHR.stop() returns {hr,hrm} (nothing under 1 minute). */
 const ASHR=(()=>{
  const OK=!!(navigator.bluetooth&&navigator.bluetooth.requestDevice),IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
- let dev=null,st='off',err='',val=null,at=0,run=0,last=[],R=null,tm=null;
+ let dev=null,st='off',err='',val=null,at=0,run=0,last=[],R=null,A=null,tm=null;
+ const ref=()=>{try{const r=JSON.parse(localStorage.getItem('as_hr_ref')||'null');if(r&&(r.lthr>0||r.fcmax>0))return r;const v=+localStorage.getItem('as_fcmax');return v>0?{lthr:0,fcmax:v}:null}catch(e){return null}};
+ const add=(o,v,t)=>{const w=Math.min(5,Math.max(0,(t-(o.t||t-1000))/1000));o.s+=v*w;o.w+=w;o.m=Math.max(o.m,v)};
  /* flags bit 2 = the strap can tell skin contact, bit 1 = contact is on */
  const parse=d=>{const f=d.getUint8(0),v=f&1?d.getUint16(1,true):d.getUint8(1);return(f&6)===4||v<25||v>245?null:v};
  const now=()=>st==='on'&&val!=null&&Date.now()-at<8000?val:null;
- const paint=()=>{const b=now();document.querySelectorAll('[data-hrv]').forEach(e=>{const t=b==null?'–':String(b);if(e.textContent!==t)e.textContent=t});
-  document.querySelectorAll('[data-hron]').forEach(e=>{e.hidden=st!=='on'&&st!=='lost'});
-  document.querySelectorAll('[data-hrt]').forEach(e=>{const t=err||(st==='on'?dev.name+(b==null?' · en attente du signal':' · '+b+' bpm'):st==='busy'?'Connexion…':st==='lost'?'Signal perdu, reconnexion…':'Facultative. Porte-la, puis connecte-la.');if(e.textContent!==t)e.textContent=t});
-  document.querySelectorAll('[data-hrc]').forEach(e=>{const t=st==='on'||st==='lost'?'Déconnecter':st==='busy'?'…':'Connecter';if(e.textContent!==t)e.textContent=t;e.disabled=st==='busy'})};
+ const paint=()=>{const b=now(),r=api.ref(),z=zone(b,r);document.querySelectorAll('[data-hrv]').forEach(e=>{const t=b==null?'–':String(b);if(e.textContent!==t)e.textContent=t});
+  document.querySelectorAll('[data-hrk]').forEach(e=>{const t=b==null?'♥ Ceinture cardio':'♥ '+b+' bpm'+(z?' · Zone '+z:'');if(e.textContent!==t)e.textContent=t});
+  document.querySelectorAll('[data-hron]').forEach(e=>{e.hidden=st!=='on'&&st!=='lost'});document.querySelectorAll('[data-hroff]').forEach(e=>{e.hidden=!OK||st==='on'||st==='lost'});
+  document.querySelectorAll('[data-hrfc]').forEach(e=>{e.hidden=!(st==='on'&&(!r||e.contains(document.activeElement)))});
+  document.querySelectorAll('[data-hrt]').forEach(e=>{const t=err||(st==='on'?dev.name+(b==null?' · en attente du signal':''):st==='busy'?'Connexion…':st==='lost'?'Signal perdu, reconnexion…':e.dataset.hrt||'Facultative. Porte-la, puis connecte-la.');if(e.textContent!==t)e.textContent=t});
+  document.querySelectorAll('[data-hrc]').forEach(e=>{const t=st==='on'||st==='lost'?'Déconnecter':st==='busy'?(e.dataset.hrl?'Connexion…':'…'):e.dataset.hrl||'Connecter';if(e.textContent!==t)e.textContent=t;e.disabled=st==='busy'})};
  const set=s=>{st=s;clearInterval(tm);if(s==='on'||s==='lost')tm=setInterval(paint,1000);paint();document.dispatchEvent(new CustomEvent('ashr',{detail:s}))};
- const got=v=>{const t=Date.now();if(v==null)return;val=v;if(R&&R.on()){const w=Math.min(5,Math.max(0,(t-(R.t||t-1000))/1000));R.s+=v*w;R.w+=w;R.m=Math.max(R.m,v)}if(R)R.t=t;at=t;last.push([t,v]);while(last.length&&t-last[0][0]>60000)last.shift();paint()};
+ const got=v=>{const t=Date.now();if(v==null)return;val=v;if(R){if(R.on())add(R,v,t);R.t=t}if(A){add(A,v,t);A.t=t}at=t;last.push([t,v]);while(last.length&&t-last[0][0]>60000)last.shift();paint()};
  const open=async()=>{const g=await dev.gatt.connect(),c=await(await g.getPrimaryService(0x180D)).getCharacteristic(0x2A37);c.addEventListener('characteristicvaluechanged',e=>got(parse(e.target.value)));await c.startNotifications()};
  const lost=async()=>{const k=run;if(st!=='on')return;set('lost');for(let i=0;i<40&&k===run;i++){await new Promise(r=>setTimeout(r,Math.min(2000+i*1500,20000)));if(k!==run)return;try{await open();if(k===run)set('on');return}catch(e){}}if(k===run)close()};
- const close=()=>{run++;const d=dev;dev=null;val=null;last=[];try{d&&d.gatt.disconnect()}catch(e){}set('off')};
+ const close=()=>{run++;const d=dev;dev=null;val=null;last=[];A=null;try{d&&d.gatt.disconnect()}catch(e){}set('off')};
  /* from a tap only: the browser shows its own list of devices */
  const connect=async()=>{if(!OK||st==='busy')return;err='';const k=++run;set('busy');
-  try{const d=await navigator.bluetooth.requestDevice({filters:[{services:[0x180D]},{namePrefix:'HRM'}],optionalServices:[0x180D]});if(k!==run)return;dev={name:d.name||'Ceinture cardio',gatt:d.gatt};d.addEventListener('gattserverdisconnected',()=>{if(k===run)lost()});await open();set('on')}
+  try{const d=await navigator.bluetooth.requestDevice({filters:[{services:[0x180D]},{namePrefix:'HRM'}],optionalServices:[0x180D]});if(k!==run)return;dev={name:d.name||'Ceinture cardio',gatt:d.gatt};d.addEventListener('gattserverdisconnected',()=>{if(k===run)lost()});await open();A={s:0,w:0,m:0,t:0};set('on')}
   catch(e){const no=e&&e.name==='NotFoundError',off=no&&/globally disabled|adapter/i.test(e.message||'');err=off?'Active le Bluetooth de ton appareil, puis réessaie.':no?'':'Connexion impossible. Porte la ceinture, humidifie les électrodes et ferme les autres applis qui l’utilisent.';close()}};
  document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-hrc]');if(!b)return;e.preventDefault();st==='on'||st==='lost'?close():connect()});
- const row=cls=>OK?`<div class="ashr" style="display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left"><span style="min-width:0"><b>♥ Ceinture cardio</b><br><span data-hrt style="font-size:14px;opacity:.8" role="status"></span></span><button type="button" class="${cls||''}" data-hrc style="flex:none"></button></div>`
+ document.addEventListener('change',e=>{const l=e.target.closest&&e.target.closest('[data-hrfc]');if(!l)return;const v=Math.round(+e.target.value||0);try{v>=140&&v<=225?localStorage.setItem('as_fcmax',v):localStorage.removeItem('as_fcmax')}catch(x){}e.target.blur();paint()});
+ const row=(cls,hint)=>OK?`<div class="ashr" style="display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left"><span style="min-width:0"><b data-hrk>♥ Ceinture cardio</b><br><span data-hrt="${hint||''}" style="font-size:14px;opacity:.8;font-weight:400"></span></span><button type="button" class="${cls||''}" data-hrc style="flex:none"></button></div><div data-hrfc hidden><label style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:10px;font-size:14px;font-weight:400;text-align:left"><span>Ta FC max, pour voir tes zones (facultatif)</span><input type="number" min="140" max="225" inputmode="numeric" placeholder="185" style="width:84px;flex:none;min-height:44px;font-size:16px;font-family:inherit;padding:0 10px;border:1px solid #8a90a0;border-radius:10px;background:transparent;color:inherit;margin:0"></label></div>`
   :`<div class="ashr" style="font-size:14px;opacity:.8;text-align:left">♥ Ceinture cardio : ${IOS?'l’iPhone ne donne pas accès au Bluetooth dans les applis web. Elle marche dans Chrome sur Android ou sur ordinateur.':'ouvre l’appli dans Chrome ou Edge, sur Android ou sur ordinateur.'}</div>`;
  /* same heart rate zones as AS Multi: share of threshold HR, else of maximum HR */
  const Z={z1:[.68,.80,.55,.65],z2:[.81,.89,.65,.78],z3:[.90,.93,.78,.85],z4:[.95,1,.86,.92],z5:[1,1.06,.92,1]};
  const range=(z,r)=>{const q=Z[z];if(!q||!r)return null;return r.lthr>0?[Math.round(r.lthr*q[0]),Math.round(r.lthr*q[1])]:r.fcmax>0?[Math.round(r.fcmax*q[2]),Math.round(r.fcmax*q[3])]:null};
  const zone=(b,r)=>{if(b==null||!r)return 0;const l=r.lthr>0?[.805,.895,.94,1].map(k=>k*r.lthr):r.fcmax>0?[.65,.78,.855,.92].map(k=>k*r.fcmax):null;return l?1+l.filter(x=>b>=x).length:0};
- return{ok:OK,row,paint,now,connect,close,range,zone,state:()=>st,
+ const api={ok:OK,ref,row,paint,now,connect,close,range,zone,state:()=>st,
   rec(on,keep){R=keep&&keep.w!=null?keep:{s:0,w:0,m:0};Object.defineProperty(R,'on',{value:on||(()=>true),configurable:true,enumerable:false});R.t=0;return R},
   stop(){const r=R;R=null;return r&&r.w>=60?{hr:Math.round(r.s/r.w),hrm:r.m}:{}},
-  peak(sec){const t=Date.now(),l=last.filter(x=>t-x[0]<=sec*1000).map(x=>x[1]);return l.length?Math.max(...l):null}}
+  since(){return A&&A.w>=60?{min:Math.round(A.w/60),hr:Math.round(A.s/A.w),hrm:A.m}:null},
+  peak(sec){const t=Date.now(),l=last.filter(x=>t-x[0]<=sec*1000).map(x=>x[1]);return l.length?Math.max(...l):null}};
+ return api
 })();
 /*END-ASHR*/</script>
 <script>
@@ -826,8 +836,9 @@ function phaseStep(){
  <div class="anim sAnim" id="phA"></div><h2 class="exn">${it[1]}</h2><p class="cue">${it[3]}</p>
  <div class="num" id="phT" style="font-size:64px;text-align:center;color:var(--coral)">${dur}</div><div class="pbar"><i id="phB" style="width:0"></i></div>
  ${PH.list[PH.i+1]?`<p class="mut" style="text-align:center">Ensuite : ${PH.list[PH.i+1][1]}</p>`:''}
+ <p data-hron hidden style="text-align:center;font-weight:700;margin:0">♥ <span data-hrv>–</span></p>${PH.kind==='warm'?'<p data-hroff hidden style="text-align:center;margin:0"><button class="ghost" type="button" data-hrc data-hrl="♥ Connecter ma ceinture cardio"></button></p>':''}
  <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px"><button class="btn2" id="phN">Suivant</button><button class="ghost" id="phS">${PH.kind==='warm'?'Passer l\'échauffement':'Passer les étirements'}</button></div></div>`;
- anim($('phA'),it[0],it[4]);
+ ASHR.paint();anim($('phA'),it[0],it[4]);
  const adv=full=>{clearInterval(restT);if(full)PH.ok++;PH.i++;if(PH.i>=PH.list.length)phaseDone();else phaseStep()};
  const tick=()=>{const left=Math.max(0,(E-Date.now())/1000),t=$('phT');if(!t)return clearInterval(restT);t.textContent=Math.ceil(left);$('phB').style.width=(100-left/dur*100)+'%';if(left<=0){beep(1040,0);adv(1)}};
  restT=setInterval(tick,250);tick();
@@ -916,6 +927,7 @@ function rest(){
  <div class="restG"><svg class="ring" viewBox="0 0 200 200"><circle cx="100" cy="100" r="90" fill="none" stroke="var(--line)" stroke-width="14"/><circle id="rg" cx="100" cy="100" r="90" fill="none" stroke="var(--coral)" stroke-width="14" stroke-linecap="round" stroke-dasharray="${C}" transform="rotate(-90 100 100)"/><text id="rt" x="100" y="116" text-anchor="middle" font-family="Archivo" font-weight="800" font-size="48" fill="currentColor">${sec}</text></svg>
  <div class="anim" id="rA" style="height:180px"></div></div>
  <p data-hron hidden style="margin:0 0 10px;font-weight:700;font-size:20px">♥ <span data-hrv>–</span><span id="rHr" class="mut" style="font-size:15px;font-weight:500"></span></p>
+ <p data-hroff hidden style="margin:0 0 10px"><button class="ghost" type="button" data-hrc data-hrl="♥ Connecter ma ceinture cardio"></button></p>
  <p class="mut" style="margin:0">Ensuite : série ${it.done+1} / ${it.sets}</p><h3 style="font-size:22px">${e.n}</h3>
  ${q.note?`<p style="font-weight:600;margin:10px 0 0">${q.note}</p>`:''}
  ${q.combo>=2?`<p style="font-weight:700;color:var(--coral)">Combo ×${q.combo} : +${Math.min(q.combo,5)*5} % d'XP sur la prochaine série</p>`:''}
@@ -1152,7 +1164,7 @@ function start(data){
  addEventListener('online',()=>{if(USER&&SYNC.state!=='ok')pull()});
  $('durR').oninput=()=>{$('durV').textContent=$('durR').value+' min'};
  $('durR').onchange=()=>{S.qf.dur=+$('durR').value;save();makeQuest();rQuest()};
- $('spin').onclick=spin;$('regen').onclick=()=>{makeQuest();rQuest()};$('go').onclick=startSession;$('hrBox').innerHTML=ASHR.row('ghost');ASHR.paint();
+ $('spin').onclick=spin;$('regen').onclick=()=>{makeQuest();rQuest()};$('go').onclick=startSession;document.querySelectorAll('[data-hrbox]').forEach(e=>{e.innerHTML=ASHR.row('ghost')});ASHR.paint();
  $('nm').onchange=()=>{S.name=$('nm').value.trim()||'Héros';save();rHeader()};
  $('exp').onclick=async()=>{const t=JSON.stringify(S);try{await navigator.clipboard.writeText(t);toast('Sauvegarde copiée')}catch(e){$('bk').style.display='block';$('bk').value=t;$('bk').select();toast('Copie manuelle : sélectionne le texte')}};
  $('imp').onclick=()=>{const b=$('bk');if(b.style.display!=='block'||!b.value.trim()){b.style.display='block';b.value='';b.focus();return}
