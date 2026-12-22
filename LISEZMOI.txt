@@ -9,7 +9,7 @@ AS LIFT (AS Coaching) — installation et synchronisation
       Option : Authentication > Providers > Email > désactive « Confirm email » pour te connecter sans confirmation.
    d. Project Settings > API : copie « Project URL » et la clé « anon public ».
       Colle-les dans index.html, ligne SB_CONF={url:'',key:''} (tous tes appareils seront configurés d'office),
-      ou saisis-les dans l'appli : Journal > Compte et synchronisation.
+      ou saisis-les dans l'appli : Profil > Compte AS Coaching.
       La clé anon est publique par conception : la sécurité vient des règles RLS du fichier SQL.
 
 2. METTRE EN LIGNE
@@ -22,7 +22,7 @@ AS LIFT (AS Coaching) — installation et synchronisation
 
 4. RÉCUPÉRER TA PROGRESSION ACTUELLE
    Dans l'ancienne version : Journal > Copier la sauvegarde.
-   Dans l'appli installée : Journal > Restaurer > colle > Restaurer. Puis connecte-toi : tout part en ligne.
+   Dans l'appli installée : Profil > Restaurer > colle > Restaurer. Puis connecte-toi : tout part en ligne.
 
 Synchro : chaque modification est envoyée 1,5 s après, et récupérée à l'ouverture de l'appli.
 Si tu t'entraînes hors ligne sur deux appareils, les séances des deux sont fusionnées.
