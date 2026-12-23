@@ -1784,7 +1784,7 @@ function rAcct(){
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn2" id="sbIn">Se connecter</button><a class="ghost" href="../?creer" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none">Créer un compte</a>${SB_CONF.url?'':'<button class="ghost" id="sbRst">Changer de projet</button>'}</div>
   <p class="note"><a href="../?oubli" style="color:inherit">Mot de passe oublié ?</a> · <a href="../confidentialite.html" style="color:inherit">Confidentialité</a></p>`;
  else h+=`<p style="margin:0 0 6px">Connecté : <b>${esc(USER.email||'')}</b></p>
-  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="ghost" id="sbNow">Synchroniser maintenant</button><button class="ghost" id="sbOut">Se déconnecter</button></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><a class="ghost" href="../?groupes" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none">Groupes et défis</a><button class="ghost" id="sbNow">Synchroniser maintenant</button><button class="ghost" id="sbOut">Se déconnecter</button></div>
   <p class="note"><a href="../?profil" style="color:inherit">Mes données et mon compte</a> · <a href="../confidentialite.html" style="color:inherit">Confidentialité</a></p>`;
  h+=`<p class="mut" id="sbMsg" style="font-size:14px;margin:10px 0 0">${st}</p>`;
  box.innerHTML=h;
