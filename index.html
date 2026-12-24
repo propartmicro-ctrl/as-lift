@@ -1345,13 +1345,13 @@ function triPick(groups){const out=[];for(const g of groups){const e=g.map(id=>E
 function startProg(weeks,per){
  const sess={},used={};
  for(const s of SLOTS[per]){const ex=pick(FOC[s[2]].z,per===2?6:5,used[s[2]]||[],false);sess[s[0]]=ex.map(e=>e.id);used[s[2]]=[...(used[s[2]]||[]),...sess[s[0]]]}
- S.prog={start:dkey(wkStart(new Date())),weeks,per,sess,done:{}};S.qf.mode='prog';save();makeQuest();rQuest();toast('Cycle de '+weeks+' semaines lancé');
+ AS_USE('plan');S.prog={start:dkey(wkStart(new Date())),weeks,per,sess,done:{}};S.qf.mode='prog';save();makeQuest();rQuest();toast('Cycle de '+weeks+' semaines lancé');
 }
 /* weeks from this one to the race week, both included */
 const triWeeks=d=>/^\d{4}-\d\d-\d\d$/.test(d)?Math.round((wkStart(pDate(d))-wkStart(new Date()))/6048e5)+1:0;
 function startTri(race,name){
  const sess={};for(const k of ['A','B','C'])sess[k]=triPick(TRIG[k]).map(e=>e.id);
- S.prog={kind:'tri',start:dkey(wkStart(new Date())),race,name,plan:triPlan(triWeeks(race)),sess,done:{},long:[5,6]};S.qf.mode='prog';QF.pick=null;save();makeQuest();renderAll();toast('Programme lancé : '+progLen()+' semaines');
+ AS_USE('plan');S.prog={kind:'tri',start:dkey(wkStart(new Date())),race,name,plan:triPlan(triWeeks(race)),sess,done:{},long:[5,6]};S.qf.mode='prog';QF.pick=null;save();makeQuest();renderAll();toast('Programme lancé : '+progLen()+' semaines');
 }
 function progQuest(){
  QF.plan=[];QF.slot=null;QF.ph=null;if(!S.prog)return;
@@ -1449,7 +1449,7 @@ function phaseDone(){
 
 /* ---------- session ---------- */
 function startSession(){
- if(!QF.plan.length)return;unlock();wake(true);
+ if(!QF.plan.length)return;AS_USE('debut');unlock();wake(true);
  SES={plan:QF.plan.map(p=>({...p,done:0})),i:0,logs:[],xp:0,dmg:0,combo:0,mod:QF.mod,focus:S.qf.focus,prog:QF.slot?{w:progWeek(),s:QF.slot[0],n:QF.slot[1],ph:QF.ph[0]}:null,hit:{},ups:[],recs:[],boss:false,quit:0,saved:0};
  ASHR.rec();enterEx();$('ses').classList.add('on');document.body.classList.add('live');$('ses').scrollTop=0;
  if(S.qf.warm)runPhase('warm',rSes);else rSes();
@@ -1544,9 +1544,9 @@ function liftBil(q,r){if(!r)return null;const M=r.mk||[],T=r.ac||0,at=(t)=>{cons
 const bilV=(h,b,on)=>ASBIL.view(b,{sport:'lift',lapT:'Série par série',date:h.d?(d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'))(new Date(h.t)):'',b,on});
 /* report of a past session, opened from the journal */
 function histUI(t){const h=S.hist.find(x=>x.t===t),m=$('modal');if(!h)return;let b=h.b;if(!b&&h.sets&&h.sets.length){const g=h.sets.filter(s=>EXM[s.id]);b={x:{vol:Math.round(g.reduce((a,s)=>a+(s.kg||0)*s.r,0)),reps:g.filter(s=>!EXM[s.id].t).reduce((a,s)=>a+s.r,0),hr:h.hr,hrm:h.hrm},src:[]}}
- m.innerHTML=`<div class="sess"><h2 style="font-size:26px;margin:6px 0">${esc(h.f)}</h2><p class="mut" style="margin:0">${new Date(h.t).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})} · ${+h.n} série${h.n>1?'s':''} · +${num(+h.xp)} XP</p>${!h.b&&h.sets?`<div style="margin-top:12px">${h.sets.filter(s=>EXM[s.id]).map(s=>`<div>${EXM[s.id].n} : ${s.kg?fmt(s.kg)+' kg × '+s.r:s.r+(EXM[s.id].t?' s':' reps')}</div>`).join('')}</div>`:''}${bilV(h,b,n=>{h.b=n;if(n.x.hr){h.hr=n.x.hr;h.hrm=n.x.hrm||h.hrm}save();histUI(t);rLog();toast('Bilan complété avec ta montre')})}<div style="margin-top:16px"><button class="big" id="hX" style="width:100%">Fermer</button></div></div>`;
+ m.innerHTML=`<div class="sess"><h2 style="font-size:26px;margin:6px 0">${esc(h.f)}</h2><p class="mut" style="margin:0">${new Date(h.t).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})} · ${+h.n} série${h.n>1?'s':''} · +${num(+h.xp)} XP</p>${!h.b&&h.sets?`<div style="margin-top:12px">${h.sets.filter(s=>EXM[s.id]).map(s=>`<div>${EXM[s.id].n} : ${s.kg?fmt(s.kg)+' kg × '+s.r:s.r+(EXM[s.id].t?' s':' reps')}</div>`).join('')}</div>`:''}${bilV(h,b,n=>{h.b=n;if(n.x.hr){h.hr=n.x.hr;h.hrm=n.x.hrm||h.hrm}save();histUI(t);rLog();AS_USE('import');toast('Bilan complété avec ta montre')})}<div style="margin-top:16px"><button class="big" id="hX" style="width:100%">Fermer</button></div></div>`;
  m.classList.add('on');m.scrollTop=0;$('hX').onclick=()=>m.classList.remove('on')}
-document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-hb]');if(t)histUI(+t.dataset.hb)});
+document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-hb]');if(t){AS_USE('bilan');histUI(+t.dataset.hb)}});
 function closeSes(){clearInterval(restT);clearInterval(chT);ASHR.stop();SES=null;AN=null;wake(false);$('ses').classList.remove('on');document.body.classList.remove('live');makeQuest();renderAll();if((USER&&USER.id||storedUid())!==OWN){authed(USER);if(mine()&&!PULLED)pull()}}
 function endWorkout(){
  clearInterval(restT);clearInterval(chT);const q=SES;
@@ -1554,7 +1554,7 @@ function endWorkout(){
  closeEx(q.i);const now=new Date();Object.assign(q,ASHR.stop());try{q.b=liftBil(q,ASBIL.last)}catch(e){q.b=null}
  S.hist.push({...(q.hr?{hr:q.hr,hrm:q.hrm}:{}),...(q.b?{b:q.b}:{}),d:dkey(now),t:now.getTime(),xp:q.xp,n:q.logs.length,f:q.prog?'Programme S'+(q.prog.w+1)+' · '+q.prog.s+' '+q.prog.n:FOC[q.focus].n,mod:q.mod.id!=='none'?q.mod.n:'',sets:q.logs.map(l=>({id:l.id,k:l.k,r:l.r,kg:l.kg,e:l.e}))});
  if(q.prog&&S.prog)S.prog.done[q.prog.w+'-'+q.prog.s]=now.getTime();QF.pick=null;
- S.chests++;q.saved=1;save();
+ AS_USE('fin');S.chests++;q.saved=1;save();
  if(S.qf.cool)runPhase('cool',summary);else summary();
 }
 function summary(){
@@ -1901,6 +1901,32 @@ window.AS_AVIS={app:'lift',name:'AS Lift',cache:'as-lift-',sb:()=>window.asSb&&a
  document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-avis]');if(!b)return;e.preventDefault();open()});
 })();
 /*END-AS-AVIS*/</script>
+<script>/*AS-USAGE*/
+window.AS_USAGE={app:'lift',sb:()=>window.asSb&&asSb()};
+/* AS Coaching · usage count, shared by every AS app (same code everywhere: edit as-usage.js, then run patch_usage.py).
+   Usage: window.AS_USAGE={app, sb} before this code, then AS_USE('plan') where something happens. Openings are counted here.
+   Signed in only. Sends the app and the action, never their content. Nothing is written on the device.
+   The database (portal repo, supabase/usages.sql) adds up per day and answers false when the person refused. */
+(function(){
+ const C=window.AS_USAGE,Q=[];let who='',off='',busy=false,hid=0,box=null;
+ const flush=async()=>{if(busy||!Q.length||!box)return;busy=true;
+  try{const r=await box.auth.getSession(),u=r.data&&r.data.session&&r.data.session.user;
+   if(!u||u.id===off)Q.length=0;
+   while(Q.length){const a=Q[0],{data,error,status}=await box.rpc('usage_ajout',{p_app:C.app,p_action:a});
+    if(error&&(navigator.onLine===false||!status))break; /* no network: kept until it is back, or the page is closed */
+    if(error||data===false){off=u.id;Q.length=0}else if(Q[0]===a)Q.shift()}}
+  catch(e){}finally{busy=false}};
+ window.AS_USE=a=>{if(Q.length<40)Q.push(a);flush()};
+ const enter=u=>{if(u===who)return;Q.length=0;who=u;if(u)setTimeout(()=>AS_USE('ouvre'),0)};
+ /* some apps create their client a little later */
+ let n=0;const wait=()=>{box=C.sb&&C.sb()||null;if(!box){if(n++<60)setTimeout(wait,1000);return}
+  box.auth.onAuthStateChange((e,s)=>{enter(s&&s.user?s.user.id:'')})};
+ wait();
+ addEventListener('online',flush);
+ /* an installed app stays open for days: back after half an hour is a new opening */
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)hid=Date.now();else if(hid&&Date.now()-hid>18e5&&who){hid=0;AS_USE('ouvre')}else flush()});
+})();
+/*END-AS-USAGE*/</script>
 <script>window.AS_INSTALL={name:'AS Lift',key:'lift',bottom:88};
 /* AS Coaching · install banner shared by every AS app.
    Shows "Installer" where the browser allows it (Android, Chrome, Edge) and the steps on iPhone/iPad.
